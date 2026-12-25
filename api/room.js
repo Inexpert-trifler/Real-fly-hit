@@ -1,0 +1,14 @@
+import {handleRoom} from '../lib/rooms.js';
+import {redisStore} from '../lib/redis.js';
+export default async function handler(req,res){
+ res.setHeader('Cache-Control','no-store');
+ if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({error:'POST required'})}
+ let url=process.env.UPSTASH_REDIS_REST_URL,token=process.env.UPSTASH_REDIS_REST_TOKEN;
+ if(!url||!token)return res.status(503).json({error:'Multiplayer storage is not configured'});
+ try{
+  let body=typeof req.body==='string'?JSON.parse(req.body):req.body;
+  if(JSON.stringify(body||{}).length>4096)return res.status(413).json({error:'Request too large'});
+  let result=await handleRoom(redisStore(url,token),body);
+  return res.status(result.status).json(result.body);
+ }catch{return res.status(503).json({error:'Multiplayer service unavailable'})}
+}
