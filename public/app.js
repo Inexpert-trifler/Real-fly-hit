@@ -4,11 +4,11 @@ import {radar} from './radar.js';
 import {audio,newBattle,syncBattle,rivals,battleStep} from './battle.js';
 import {instruments,status} from './instruments.js';
 import {aircraft,course,distance,bearing,crosses,respawn,laps} from './shared.js';
-import {Renderer,plane,ring,transform} from './render.js';
+import {Renderer,ring,transform} from './render.js';
 import {airport,loadIsland} from './island.js';
 import {loadSky} from './sky.js';
 const $=id=>document.getElementById(id), show=(el,on=true)=>el.classList.toggle('hidden',!on);
-let selected=0,flight=null,room=null,latest=null,modalKind='',keys=new Set(),last=0,drag=null,mouse=[0,0],renderer,scene,models,gateModel,previewGate;
+let selected=0,flight=null,room=null,latest=null,modalKind='',keys=new Set(),last=0,drag=null,mouse=[0,0],renderer,scene,gateModel,previewGate;
 let quality='auto';try{quality=localStorage.getItem('skyline-quality')||'auto'}catch{}
 const smallDevice=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4||(navigator.deviceMemory&&navigator.deviceMemory<=4);
 const low=quality==='low'||(quality==='auto'&&smallDevice);
@@ -16,13 +16,18 @@ const loaded=new Map();
 let island,drawRadar;
 function ready(ok){$('race').disabled=$('solo').disabled=$('multiplayer').disabled=!ok;$('status').textContent=ok?'FLIGHT SYSTEMS ONLINE':'LOADING ISLAND'}
 ready(false);
-try{renderer=new Renderer($('world'),low);scene=renderer.upload(airport());models=aircraft.map((_,i)=>renderer.upload(plane(i%6)));gateModel=renderer.upload(ring());previewGate=renderer.upload(ring(false))}
+try{renderer=new Renderer($('world'),low);scene=renderer.upload(airport());gateModel=renderer.upload(ring());previewGate=renderer.upload(ring(false))}
 catch(e){$('fatal').textContent='Flight graphics could not start. Enable WebGL in your browser. '+e.message;show($('fatal'))}
 if(renderer)loadIsland(renderer).then(map=>{island=map;drawRadar=radar($('radar'),map.grid);ready(true)}).catch(e=>{console.error(e);$('fatal').textContent='Island loading failed. Reload to retry.';show($('fatal'))});
 let manifest=[];
-if(renderer)fetch('/models/manifest.json').then(r=>r.json()).then(entries=>{manifest=entries;ensureModel(selected,low?'low':'high')}).catch(err=>console.warn('Aircraft manifest unavailable',err));
+if(renderer)fetch('/models/manifest.json').then(r=>r.json()).then(entries=>{manifest=entries;warmSelected()}).catch(err=>console.warn('Aircraft manifest unavailable',err));
+function warmSelected(){
+ if(!manifest[selected])return;
+ ensureModel(selected,'low');
+ if(!low)ensureModel(selected,'high');
+}
 function trimAircraft(){
- const keep=new Set([manifest[selected]?.slug+'-'+(low?'low':'high')]);
+ const keep=new Set([manifest[selected]?.slug+'-low',manifest[selected]?.slug+'-high']);
  if(room&&latest)for(const p of latest.players)if(p.id!==room.playerId)keep.add(manifest[p.plane]?.slug+'-low');
  if(flight?.practice)keep.add(manifest[selected===2?0:2]?.slug+'-low');
  const spare=[...loaded].filter(([key,m])=>m&&!keep.has(key));
@@ -37,13 +42,13 @@ function trimAircraft(){
  }
 }
 function ensureModel(i,detail){
- let slug=manifest[i]?.slug;if(!slug||!renderer)return models[i];
+ let slug=manifest[i]?.slug;if(!slug||!renderer)return null;
  let key=slug+'-'+detail;
  if(!loaded.has(key)){
   loaded.set(key,null);
   loadSky('/models/'+key+'.sky',renderer).then(m=>{loaded.set(key,m);trimAircraft()}).catch(e=>{console.warn('Aircraft load failed',key,e);loaded.set(key,false)});
  }
- return loaded.get(key)||models[i]
+ return loaded.get(key)||null
 }
 function silhouette(i){
  let slugs=['f14','su34','l39','su24','su57','viggen','mig29'];
@@ -54,7 +59,7 @@ function cards(){
  $('count').textContent=`0${selected+1} / 07`;$('tagname').textContent=aircraft[selected].name;
  let active=$('cards').querySelector('.selected'),strip=$('cards');
  if(active&&strip.scrollWidth>strip.clientWidth)strip.scrollLeft=active.offsetLeft-strip.offsetLeft-(strip.clientWidth-active.offsetWidth)/2;
- $('cards').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.index);trimAircraft();cards()});
+ $('cards').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.index);warmSelected();trimAircraft();cards()});
 }cards();
 function openModal(kind,html){modalKind=kind;$('panelbody').innerHTML=html;show($('modal'));$('close').style.display=['lobby','result'].includes(kind)?'none':''}
 function closeModal(){show($('modal'),false);modalKind=''}
@@ -262,7 +267,8 @@ function frame(t){
  island?.draw(eye);renderer.draw(scene);renderer.drawSky();
  const model=transform(x,y,z,2.91,.04,-.23);
  for(let j=0;j<12;j++)if(j%4!==3)model[j]*=narrow?.94:1.46;
- renderer.draw(ensureModel(selected,low?'low':'high'),model);
+ const homeJet=low?ensureModel(selected,'low'):(loaded.get(manifest[selected]?.slug+'-high')||ensureModel(selected,'low'));
+ if(homeJet)renderer.draw(homeJet,model);
  }else{
  const f=flight,cam=camera(f.downUntil?{...f,view:0}:f,island.ground,renderer.canvas.clientWidth/renderer.canvas.clientHeight);
  const targets=rivals(f,t,dt);
@@ -276,12 +282,15 @@ function frame(t){
   if(f.lap!==laps-1||f.gate!==gates.length-1)renderer.draw(previewGate,transform(next.x,next.y,next.z,bearing(g,next)))
  }
  for(const p of targets){
-  if(renderer.visible({...p,radius:9}))renderer.draw(ensureModel(p.plane,'low'),transform(p.x,p.y,p.z,p.h,p.p,-p.r))
+  if(renderer.visible({...p,radius:9})){
+   const rivalJet=ensureModel(p.plane,'low');
+   if(rivalJet)renderer.draw(rivalJet,transform(p.x,p.y,p.z,p.h,p.p,-p.r));
+  }
  }
  if(cam.external&&!f.downUntil){
   const jet=ensureModel(selected,low?'low':'high');
-  cam.loaded=!!jet.parts;
-  renderer.draw(jet,cam.model)
+  cam.loaded=!!jet?.parts;
+  if(jet)renderer.draw(jet,cam.model)
  }
  renderer.drawSky();
  instruments(f,t,targets,cam,renderer,island.ground);
