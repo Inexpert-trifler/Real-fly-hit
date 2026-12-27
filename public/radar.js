@@ -1,3 +1,4 @@
+import {tiles,step,buildings} from './region.js';
 const tau=Math.PI*2, gold='#ffca45', ice='#74fff5', red='#ff5861', sea='#112f44';
 export function radarPoint(f,p,range,limit=81){
  const dx=p.x-f.x,dz=p.z-f.z;
@@ -27,7 +28,22 @@ function chart(grid){
  c.fillStyle='#203447';c.fillRect(646,1332,8,136);c.fillRect(658,1334,3,132);
  c.fillStyle='#ecffff';
  for(let z=1334;z<1466;z+=8)c.fillRect(649,z,2,4);
- return canvas
+ // Keep offshore charts at their native mesh resolution.
+ const regions=tiles.map(t=>{
+  const image=document.createElement('canvas'),w=image.width=2*t.nx+1,h=image.height=2*t.nz+1;
+  const ctx=image.getContext('2d'),pixels=ctx.createImageData(w,h);
+  t.data.forEach((y,i)=>{
+   if(y<=-19)return;
+   const shade=y<5?145:45+Math.sqrt(y)*3.4;
+   pixels.data.set([shade,shade+25,shade+23,255],i*4)
+  });
+  ctx.putImageData(pixels,0,0);return {t,image}
+ });
+ for(const b of buildings){
+  c.fillStyle=b.kind==='tower'?'#85a1ae':'#79878d';
+  c.fillRect(650+(b.x-b.w/2)/10,1400+(b.z-b.d/2)/10,b.w/10,b.d/10)
+ }
+ return {canvas,regions}
 }
 function circle(c,x,y,r,fill,stroke,width=1){
  c.beginPath();c.arc(x,y,r,0,tau);
@@ -48,7 +64,17 @@ export function radar(canvas,grid){
   c.setTransform(2,0,0,2,200,200);c.clearRect(-100,-100,200,200);
   circle(c,0,0,99,'#081b27','#99d8e9a1',1.5);
   c.save();circle(c,0,0,91,sea);c.clip();
-  c.save();c.rotate(-f.h);c.scale(scale,scale);c.drawImage(map,-650-f.x/10,-1400-f.z/10);c.restore();
+  c.save();c.rotate(-f.h);c.scale(scale,scale);c.drawImage(map.canvas,-650-f.x/10,-1400-f.z/10);
+  for(const {t,image} of map.regions){
+   if(Math.abs(f.x-t.x)>range*1.2+t.w||Math.abs(f.z-t.z)>range*1.2+t.d)continue;
+   c.drawImage(image,(t.x-t.w-f.x-step/2)/10,(t.z-t.d-f.z-step/2)/10,image.width*step/10,image.height*step/10)
+  }
+  if(f.stunt){
+   c.beginPath();
+   for(const g of f.path)c.lineTo((g.x-f.x)/10,(g.z-f.z)/10);
+   c.closePath();c.strokeStyle='#63fff0b0';c.lineWidth=1.7/scale;c.stroke()
+  }
+  c.restore();
   c.fillStyle='#14263c44';c.fillRect(-100,-100,200,200);
   const cone=c.createRadialGradient(0,0,0,0,0,92);
   cone.addColorStop(0,'#5cfff886');cone.addColorStop(1,'#69fff506');
@@ -57,7 +83,7 @@ export function radar(canvas,grid){
   c.textAlign='center';c.textBaseline='middle';
   if(f.race){
    const goal=f.path[f.gate],[x,y]=radarPoint(f,goal,range,73);
-   if(f.wide)for(const p of f.path)if(p!==goal)circle(c,...radarPoint(f,p,range,84),3,ice,'#152b39');
+   if(f.wide)for(const p of f.path)if(p!==goal&&Math.hypot(p.x-f.x,p.z-f.z)<range)circle(c,...radarPoint(f,p,range,84),3,ice,'#152b39');
    c.beginPath();c.moveTo(0,0);c.lineTo(x,y);c.setLineDash([3,4]);c.lineWidth=1.8;c.strokeStyle=gold;c.stroke();c.setLineDash([]);
    if(Math.hypot(goal.x-f.x,goal.z-f.z)>range*.9){
     const h=Math.atan2(x,-y);marker(c,Math.sin(h)*86,-Math.cos(h)*86,h,gold,6)

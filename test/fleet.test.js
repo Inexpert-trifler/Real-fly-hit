@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const root=new URL('../public/models/',import.meta.url);
 test('every fleet detail level has valid indexed geometry and textures',()=>{
  let manifest=JSON.parse(fs.readFileSync(new URL('manifest.json',root)));
- assert.equal(manifest.length,7);
+ assert.equal(manifest.length,8);
  for(let {slug} of manifest){
   assert.ok(fs.existsSync(new URL(slug+'.webp',root)));
   for(let level of ['high','low']){

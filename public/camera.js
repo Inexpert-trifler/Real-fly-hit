@@ -7,7 +7,7 @@ export function camera(f,ground,aspect){
  // External cameras ride along the flight path, letting the nose lead the
  // turn. Cockpit and nose cameras stay rigidly attached to the aircraft.
  const travel=internal?model:transform(0,0,0,f.track??f.h,f.gamma??f.p);
- const up=internal?model.slice(4,7):[0,1,0];
+ const up=f.loop?travel.slice(4,7):internal?model.slice(4,7):[0,1,0];
  const lift=internal?(nose?0:.94):(far?15:6.45);
  const back=internal?(nose?-4.8:-2.1):(far?48:22)*Math.max(1,.76/aspect);
  const mount=travel.slice(4,7);

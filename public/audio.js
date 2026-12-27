@@ -8,7 +8,8 @@ const profiles=[
  {name:'Su-24M',             rate:.89, fan:142, tone:1.1, jet:1.08, beat:3.5, hot:.88},
  {name:'Su-57',              rate:1.04,fan:117, tone:.78, jet:1,    beat:1.1, hot:1.12},
  {name:'AJ37 Viggen',        rate:.97, fan:155, tone:1.2, jet:.96,  beat:0,   hot:1.06},
- {name:'MiG-29',             rate:1.12,fan:136, tone:1.0, jet:1.04, beat:2.7, hot:.98}
+ {name:'MiG-29',             rate:1.12,fan:136, tone:1.0, jet:1.04, beat:2.7, hot:.98},
+ {name:'KX-8 Kestrel',       rate:1.18,fan:161,tone:1.14,jet:.88,beat:2.2,hot:1.02}
 ];
 const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
 

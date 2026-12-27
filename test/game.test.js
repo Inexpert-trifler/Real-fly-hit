@@ -4,8 +4,8 @@ import {aircraft,course,distance} from '../public/shared.js';
 const gates=course(123456);
 import {plane,ring,transform} from '../public/render.js';
 test('fleet and ordered closed course',()=>{
- assert.equal(aircraft.length,7);assert.equal(gates.length,8);
- assert.equal(new Set(aircraft.map(a=>a.name)).size,7);
+ assert.equal(aircraft.length,8);assert.equal(gates.length,8);
+ assert.equal(new Set(aircraft.map(a=>a.name)).size,8);
  assert.ok(Math.hypot(gates.at(-1).x,gates.at(-1).z)<.001);
  for(let i=0;i<gates.length;i++)assert.ok(distance(gates[i],gates[(i+1)%gates.length])>500);
 });

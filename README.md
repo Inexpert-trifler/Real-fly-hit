@@ -1,6 +1,19 @@
 # Skyline Air Racing
 
-Dependency-free WebGL flight game with seven armed aircraft, solo flight, practice targets, and room-based three-lap combat races for 2–5 pilots.
+Dependency-free WebGL flight game with eight armed aircraft, solo flight, practice targets, and room-based three-lap combat races for 2–5 pilots.
+
+## Racing the archipelago
+
+Choose **Stunt circuit** or **Classic** before starting a solo race or creating a room. The host sets the format. Classic keeps the short, randomized eight-gate race. Stunt circuit follows 41 gates over roughly 47 km per lap. A shared seed varies the route, tunnel colours and timing of the obstacles. Both formats run for three laps. Free flight has the expanded world without the course structures.
+
+- Press Space and hold W to rotate. After liftoff, use small corrections to line up the cyan flight path marker with the gold gate. The next gates are blue.
+- Press G or tap **Assist** to toggle help with steering and speed in the stunt race. The director follows the course when you release the controls. Each control overrides its own assist. Takeoff remains manual.
+- Enter the vertical loop at gate 7. The boost corridor carries the jet around the inversion. Steer within the rings using pitch and bank, then resume normal flight after gate 11.
+- Aim for the centre of the fans and the opening between the moving barriers. Allow for crosswind near the mountains. Slow to around 460 km/h before the climbing spiral. The checkered arch marks the lap line and finish.
+- An impact resets you to the last cleared gate. Press R to retry immediately. Flying past a missed gate or too far off course triggers recovery.
+- The display settings offer Day, Sunset, Night and a continuous lighting cycle. High detail includes ray-marched clouds and district shadows. When depth textures are supported the compositor adds screen-space water reflections, ambient occlusion, sun shafts, lens streaks, wing condensation and speed blur. Performance mode uses a simpler sky and skips the compositor.
+
+The new islands use sampled ridged noise. Their triangles and the collision surface use the same heights. New building collisions use conservative footprints, so the space underneath the viaduct and around stepped roofs is restricted. Stunt structure collisions use local clearance volumes sampled along the flight segment. Decorative lights and distant guide rings are visual cues. The flight client handles physical contact, while the room service checks ordered 3D gate crossings.
 
 ## Local development
 
@@ -15,7 +28,7 @@ Open http://localhost:3000. Set `PORT` to change the port. Friends on the same n
 
 ## Aircraft assets
 
-All seven supplied aircraft are integrated. Runtime assets in `public/models/`
+The fleet combines seven supplied aircraft and an original KX-8 Kestrel. Run `node scripts/kestrel.js` to rebuild its two geometry levels. Runtime assets in `public/models/`
 include high-detail and performance geometry, WebP textures, and selection
 thumbnails. High detail retains the source triangle geometry and uses textures
 up to 2048 pixels, without upscaling source images. Performance mode uses
@@ -31,8 +44,8 @@ To regenerate assets from the original GLBs, run
 and Pillow already available. The browser and Vercel runtime need no Python.
 See `public/models/README.md` for the runtime format.
 
-The renderer uses the aircraft base-color textures with directional light, highlights, edge reflections and engine glows.
-Additional PBR channels and animations are not rendered.
+The renderer uses aircraft base colour with a GGX material model, estimated roughness and metalness, directional light, sky reflections and engine glows.
+The compiled aircraft omit the original animation tracks and separate PBR texture channels.
 
 ## Vercel deployment
 
@@ -45,7 +58,7 @@ The static game lives in `public/` and the Node.js function is `api/room.js`. `v
 
 The Redis token is server-side only. The API returns a clear error when storage is unconfigured. Local development uses memory and needs no Redis service. Rooms expire after inactivity and use atomic compare-and-set updates in Redis. Multiplayer polls up to five times per second per active player, which consumes function and Redis requests. Review service limits and costs before opening the game to a large audience. This casual prototype accepts client-reported positions and has no production anti-cheat or rate limiting.
 
-Vercel deployment and a Redis database have not been created by this project. The production Redis integration needs a live deployment test after environment variables are configured.
+After configuring or updating the Redis environment variables, redeploy the project and test room creation and joining in two browsers.
 
 ## Controls
 
@@ -61,7 +74,7 @@ Vercel deployment and a Redis database have not been created by this project. Th
 - In Free flight, press T or tap the target button to toggle an unarmed practice drone. Another drone arrives shortly after a knockdown.
 - Touch devices have separate steering, throttle, fire and reset buttons. You can also drag on the sky to steer while holding Fire.
 
-Choose an aircraft in the hangar. Free flight lets you explore. Solo race generates a fresh timed route. In multiplayer, create or join a room. The host starts once at least two pilots have joined. Every race generates a new route over the same island. All pilots in a room share the same eight gates for three laps. Fly through the gold ring in the indicated direction. The blue ring previews the next checkpoint. Crashes return you to the most recent gate with forward speed and your progress intact.
+Choose an aircraft in the hangar. Free flight lets you explore. Solo race generates a fresh timed route. In multiplayer, create or join a room. The host starts once at least two pilots have joined. Every race generates a new route over the same island. All pilots in a room share the same seeded route for three laps. Fly through the gold ring in the indicated direction. The blue ring previews the next checkpoint. Crashes return you to the most recent gate with forward speed and your progress intact.
 
 ## Flying the course
 
@@ -75,7 +88,7 @@ The assisted point-mass model integrates lift, drag, thrust and gravity at steps
 
 ## Flight audio
 
-Each of the seven jets uses a distinct Web Audio profile. Two original Sound-generated turbine and exhaust loops are shared across the fleet. They were equalized, crossfaded at the seams and converted to mono 24 kHz PCM. Together they use about 520 KiB. These are simulated engine sounds. No field recording of any specific aircraft is included.
+Each of the eight jets uses a distinct Web Audio profile. Two original Sound-generated turbine and exhaust loops are shared across the fleet. They were equalized, crossfaded at the seams and converted to mono 24 kHz PCM. Together they use about 520 KiB. These are simulated engine sounds. No field recording of any specific aircraft is included.
 
 The throttle moves the lever immediately. Pitch and exhaust follow engine spool-up and spool-down. Airspeed drives stereo wind separately, with extra buffeting from braking, high loads and stalls. C switches perspectives. Cockpit view muffles the outside world and adds airframe vibration. Nose view brings out the airflow. Long chase reduces the engine level. Nearby planes pan across the listener with a Doppler shift.
 

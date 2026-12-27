@@ -1,5 +1,7 @@
 import {terrainHeight} from './combat.js';
 import {scenery} from './scenery.js';
+import {regionDraw} from './region-draw.js';
+import {trees} from './region.js';
 import {Mesh} from './render.js';
 export function airport(){
  const m=new Mesh();
@@ -15,7 +17,7 @@ export function airport(){
  for(const s of [-1,1]){
   rect(35*s,0,.55,1340,'#faf5df',.07);
   rect(5*s,0,1.8,1230,'#33363c',.04);
-  for(let z=-660;z<=660;z+=24)m.box(38*s,0,z,.55,.42,.55,'#fff1bf');
+  for(let z=-660;z<=660;z+=24)m.box(38*s,0,z,.55,.42,.55,'#fff1bf',12);
   for(let z=-630;z<640;z+=42)rect(0,z,1,22,'#fffef5',.1);
   for(let j=0;j<6;j++)for(const side of [-1,1])rect(side*(4+j*5),s*634,3,32,'#fffbec',.12);
   for(let j=0;j<3;j++)for(const side of [-1,1])rect(side*15,s*(535-j*90),j?3:7,28,'#fffde8',.1);
@@ -68,7 +70,7 @@ export async function loadIsland(renderer){
   const indices=new Uint16Array(data,offset,length);offset+=indices.byteLength;
   parts.push({...renderer.uploadIndexed(vertices,indices),texture,normal,x,y,z,radius})
  }
- const extra=[];
+ const extra=trees.slice(),drawRegion=regionDraw(renderer);
  for(let i=0;i<58;i++){
   const z=-640+i*22;
   extra.push(-95+6*Math.sin(i*25),-.85,z,1.3+.53*Math.abs(Math.cos(i*8)));
@@ -86,7 +88,7 @@ export async function loadIsland(renderer){
     if(Math.hypot(p.x-eye[0],p.y-eye[1],p.z-eye[2])-p.radius>(renderer.low?7300:12500))continue;
     if(renderer.visible(p))renderer.draw(p)
    }
-   drawDetails(eye)
+   drawRegion(eye);drawDetails(eye)
   }
  }
 }

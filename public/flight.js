@@ -135,7 +135,7 @@ export function advanceFlight(f,a,input,seconds,ground){
    if(event==='Crash')return event
   }
   if((!f.air&&!runway)||f.y<ground(f.x,f.z)+1.45||
-    Math.abs(f.x)>9500||f.z< -16500||f.z>5000)return 'Crash'
+    Math.abs(f.x)>16500||f.z< -22200||f.z>9500)return 'Crash'
  }
  return event
 }

@@ -24,7 +24,7 @@ export async function loadSky(url,renderer){
   for(let i=0;i<part.count;i++){
    let a=i*8,b=i*12;
    for(let j=0;j<6;j++)packed[b+j]=vertices[a+j];
-   packed.set(part.color,b+6);packed[b+9]=0;
+   packed.set(part.color,b+6);packed[b+9]=part.material||0;
    packed[b+10]=vertices[a+6];packed[b+11]=vertices[a+7];
   }
   parts.push({...renderer.uploadIndexed(packed,indices),texture:await texture(part.texture)});

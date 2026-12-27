@@ -16,9 +16,9 @@ function local(m,x,y,z){
 }
 // Engine offsets relative to the normalized airframes, measured in model space.
 const exhaust=[[.66,-.25,4.23],[.58,-.14,3.6],[0,-.36,4.87],[.32,-.19,4.18],
- [.65,-.11,3.91],[0,-.06,4.6],[.48,-.13,3.87]];
+ [.65,-.11,3.91],[0,-.06,4.6],[.48,-.13,3.87],[.69,-.06,4.22]];
 const tips=[[5.02,-.03,2.48],[3.05,-.13,2.23],[3.91,-1.02,-.42],[2.1,-.50,3.54],
- [3.37,.02,2.52],[3.25,-.78,4.26],[3.27,-.32,2.72]];
+ [3.37,.02,2.52],[3.25,-.78,4.26],[3.27,-.32,2.72],[4.41,-.08,2.46]];
 function wingtips(c,f,t,project,m,low){
  const [span,y,z]=tips[f.plane];
  const load=Math.max(0,Math.abs(f.r)-.29)*Math.min(1,f.v/150);

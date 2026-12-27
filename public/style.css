@@ -8,7 +8,7 @@
 
 
 .aircraft-thumb{width:100%;height:clamp(48px,8vh,100px);object-fit:contain;display:block;filter:drop-shadow(0 5px 5px #0005)}
-#cards{grid-template-columns:repeat(7,minmax(0,1fr))}
+#cards{grid-template-columns:repeat(8,minmax(0,1fr))}
 @media(max-width:800px){#cards{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:135px;overflow-x:auto;padding-bottom:5px;scrollbar-width:thin}.aircraft-thumb{height:54px}.fleet{bottom:2%}}
 body.flying #world{touch-action:none;user-select:none;-webkit-user-select:none}
 @media(max-width:550px){
@@ -26,3 +26,26 @@ body.flying #world{touch-action:none;user-select:none;-webkit-user-select:none}
 @media(max-width:1050px){.actions{gap:6px}.actions button{padding:12px 9px;font-size:13px;gap:4px}.actions b{display:none}}
 @media(max-width:550px){.live{display:none}.topright{gap:8px}.brand{font-size:14px}.hero{top:14%}.hero h1{font-size:10.4vw}}
 @media(max-height:520px){header{height:42px}.hero{top:14%;width:88%}.hero h1{font-size:8vh;margin:7px 0}.hero p,.meta,.fleethead,.eyebrow,.live{display:none}.fleet{bottom:2%}.aircraft-thumb{height:10vh}.panel{max-height:94vh;overflow:auto}}
+.format{display:flex;gap:22px;margin:0 0 15px}
+.format button{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1.6px;border:0;background:none;padding:4px 0 7px;border-bottom:2px solid transparent;color:#c9d8e5}
+.format button[aria-pressed=true]{color:#83edff;border-color:currentColor}
+@media(min-width:801px){.hero{top:15%}.hero h1{font-size:min(6.5vw,10.5vh)}.plane-tag{top:60%}}
+@media(max-height:720px){.hero p{display:none}.hero{top:max(14%,55px)}.format{margin-bottom:8px}.format button{font-size:10px}}
+@media(max-height:570px){.hero h1{font-size:7.2vh}.hero .eyebrow,.meta{display:none}header{height:46px}.mark{height:30px}}
+.card strong{font-size:clamp(12px,1.05vw,17px)}
+@media(min-width:801px) and (max-width:1170px){.card{padding:7px 6px}.card strong{font-size:11px}.card small{font-size:9px}}
+@media(max-width:550px) and (orientation:portrait){
+ .hero{top:max(74px,10.5vh)}
+ .hero h1{font-size:min(11vw,5.1vh)}
+ .hero p{font-size:13px;line-height:1.36}
+ .format{margin-bottom:9px}
+ .format button{font-size:11px}
+ .fleet h2{font-size:18px}
+ .actions button{font-size:12px;padding:11px 8px}
+}
+@media(max-width:375px){.meta,.hero p,.actions span{display:none}}
+
+@media(max-width:800px) and (orientation:portrait){
+ .shade{background:linear-gradient(180deg,#091c31bb,#0f213590 28%,transparent 50%,transparent 69%,#091825ed 84%,#081827)}
+ .hero p,.meta{text-shadow:0 1px 4px #0b1830;color:#f4fbff}
+}

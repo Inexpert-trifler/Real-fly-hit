@@ -148,3 +148,15 @@ kbd{font:700 10px Arial,sans-serif;letter-spacing:.5px;padding:3px 5px;border:1p
  .jet{display:none}
  #chart{width:78px}
 }
+#director[aria-pressed=true]{color:#72ffed;border-color:#72ffed99}
+#sector{color:#8ce7fb;font-size:10px;letter-spacing:1.6px;margin-top:9px}
+#sector:empty{display:none}
+#splits:has(i:nth-child(10)){gap:1px}
+@media(max-width:650px){#director{font-size:10px;min-width:32px;padding:0 4px}#sector{font-size:8px}}
+@media(max-width:420px){
+ #hud{--edge:7px}
+ .mission{width:154px}
+ .toolbar button{min-width:31px}
+ #hud .mission-title svg{display:none}
+}
+@media(max-width:326px){.toolbar{max-width:130px;flex-wrap:wrap;justify-content:flex-end}}

@@ -1,3 +1,4 @@
+import {regionHeight} from './region.js';
 // A burst is one server-scored salvo. The visual tracers run independently.
 export const burstInterval=200, damage=25, reach=900, downTime=2000, protection=4500;
 export function direction({h,p}){
@@ -8,8 +9,8 @@ export function terrainHeight(grid,x,z){
  if(x>174&&x<260&&Math.abs(z)<=437&&Math.abs(z-Math.round((z+380)/152)*152+380)<60)return 23;
  if(Math.abs(x-141)<14&&Math.abs(z+455)<14)return 57;
  const a=Math.round(x/10)+650,b=Math.round(z/10)+1400;
- if(a<0||a>=1200||b<0||b>=1600)return -19;
- return (grid[b*1200+a]/7.8)**2-19
+ if(a<0||a>=1200||b<0||b>=1600)return regionHeight(x,z);
+ return Math.max(regionHeight(x,z),(grid[b*1200+a]/7.8)**2-19)
 }
 // Arcade aim tolerance widens slightly with distance. Only the nearest visible jet is hit.
 export function targetInSight(origin,targets,ground){

@@ -1,3 +1,5 @@
+import {environment} from './atmosphere.js';
+import {lens} from './lens.js';
 import {upscale} from './upscale.js';
 const sin=Math.sin,cos=Math.cos,PI=Math.PI;
 const sub=(a,b)=>a.map((v,i)=>v-b[i]), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], norm=a=>{let n=Math.hypot(...a)||1;return a.map(v=>v/n)},dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
@@ -62,18 +64,18 @@ export function transform(x=0,y=0,z=0,h=0,p=0,r=0){
 }
 export class Renderer{
  constructor(canvas,low=false){this.low=low;this.resScale=1;this.canvas=canvas;let gl=this.gl=canvas.getContext('webgl',{antialias:true,alpha:true});if(!gl)throw Error('WebGL is unavailable');
- let vs=`attribute vec4 aSite;attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMat;attribute vec2 aUV;varying vec2 vUV;uniform mat4 uVP;uniform mat4 uModel;varying vec3 vPos;varying vec3 vNormal;varying vec3 vColor;varying float vMat;void main(){vec4 p=uModel*vec4(aPos,1.);if(aSite.w>0.){
+ let vs=`attribute vec4 aSite;attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMat;attribute vec2 aUV;varying vec2 vUV;varying vec3 localPos;uniform mat4 uVP;uniform mat4 uModel;varying vec3 vPos;varying vec3 vNormal;varying vec3 vColor;varying float vMat;void main(){vec4 p=uModel*vec4(aPos,1.);if(aSite.w>0.){
   float angle=fract(dot(aSite.xz,vec2(.0743,.0337)))*6.283;
   mat2 rot=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
   p.xz=rot*p.xz;p.xyz=p.xyz*aSite.w+aSite.xyz;
- }vPos=p.xyz;vNormal=mat3(uModel)*aNormal;vColor=aColor;if(aSite.w>0.)vColor*=.78+.35*fract(aSite.x*.191);vMat=aMat;vUV=aUV;gl_Position=uVP*p;}`;
+ }vPos=p.xyz;vNormal=mat3(uModel)*aNormal;vColor=aColor;if(aSite.w>0.)vColor*=.78+.35*fract(aSite.x*.191);vMat=aMat;localPos=aPos;vUV=aUV;gl_Position=uVP*p;}`;
  let fs=(gl.getExtension('OES_standard_derivatives')?'#extension GL_OES_standard_derivatives : enable\n#define FLAT_NORMALS\n':'')+(low?'#define LITE\n':'')+`precision highp float;
 varying vec3 vPos,vNormal,vColor;
 varying float vMat;
-varying vec2 vUV;
-uniform sampler2D uTexture,uNormal,uShadow;
+varying vec2 vUV;varying vec3 localPos;
+uniform sampler2D uTexture,uNormal,uShadow,uDistrict;
 uniform float uTextured,uTime;
-uniform vec3 uEye;
+uniform vec3 uEye,uSun;uniform float uDay,uReflect;
 uniform vec4 uJet;
 float hash(vec2 p){
  vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -84,31 +86,49 @@ float noise(vec2 p){
  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
+${environment}
 void main(){
- vec3 n=normalize(vNormal),eye=normalize(uEye-vPos),sun=normalize(vec3(-.84,.87,.41));
- float d=length(vPos-uEye);
+ vec3 n=normalize(vNormal),eye=normalize(uEye-vPos),sun=normalize(uSun);
+ float d=length(vPos-uEye),emission=0.;
  vec3 c=vColor;
- if(vMat>6.5){
-  vec3 ray=-eye;
-  float altitude=max(ray.y,0.),solar=max(dot(ray,sun),0.);
-  vec3 horizon=mix(vec3(.69,.81,.89),vec3(.99,.89,.73),pow(solar,4.));
-  vec3 sky=mix(horizon,vec3(.076,.315,.585),1.-exp(-3.1*altitude));
-  vec2 uv=ray.xz*2.6/(altitude+.075)+vec2(uTime*.002,0.);
-  float density=noise(uv)*.66+noise(uv*2.2)*.34;
-  #ifndef LITE
-  density=density*.81+noise(uv*5.5)*.13+noise(uv*13.1)*.06;
-  #endif
-  float cloud=smoothstep(.49,.75,density)*smoothstep(.02,.19,altitude);
-  sky=mix(sky,mix(vec3(1.,.985,.94),vec3(.77,.84,.91),smoothstep(.62,.86,density)),cloud*.88);
-  sky+=vec3(1.,.81,.58)*(.38*pow(solar,16.)+.7*pow(solar,420.)+smoothstep(.9997,.99995,solar));
-  gl_FragColor=vec4(sky,1.);return;
- }
- if(vMat>2.5&&vMat<3.5){
-  vec2 q=vPos.xz*.016;
-  float rip=noise(q+uTime*.09)+.35*noise(q*5.-uTime*.22);
-  float gleam=pow(max(0.,dot(reflect(-eye,normalize(vec3(.12*(rip-.65),1.,.09*(noise(q*3.)-.5)))),sun)),85.);
-  c=mix(vec3(.025,.25,.36),vec3(.10,.53,.62),.32*rip+.23*noise(q*.08));
-  c=mix(c,vec3(.56,.76,.85),.62*pow(1.-max(eye.y,0.),4.))+gleam*vec3(1.,.94,.76);
+ if(vMat>6.5&&vMat<7.5){gl_FragColor=vec4(skyColor(-eye,sun),1.);return;}
+ bool sea=vMat>2.5&&vMat<3.5;
+ if(sea){
+  c=ocean(eye,sun);
+ }else if(vMat>7.5){
+  if(dot(eye,n)<0.)n=-n;
+  if(vMat<8.5){
+   float a=atan(localPos.y,localPos.x);
+   vec2 q=vec2(a*100.,localPos.z*.84);
+   float grille=min(abs(sin(q.x+q.y)),abs(sin(q.x-q.y)));
+   float detail=1.-smoothstep(325.,760.,d);
+   #ifdef FLAT_NORMALS
+   detail*=1.-smoothstep(1.55,4.2,length(fwidth(q)));
+   #endif
+   if(grille>mix(1.,.5,detail))discard;
+   c=mix(c*.82+vec3(.05,.09,.11),c,detail);
+   c*=.78+.26*smoothstep(0.,.46,grille);
+  }else if(vMat>9.5&&vMat<10.5){
+   c=mix(vec3(.035,.055,.09),vec3(.98),mod(floor(localPos.x/11.)+floor(localPos.y/11.),2.));
+  }else if(vMat>11.5&&vMat<12.5){emission=1.;}
+  else if(vMat>12.5&&vMat<13.5){
+   float rock=noise(vPos.xz*.014+vPos.y*.008)*.5+noise(vPos.zx*.057)*.34;
+   float scree=noise(vPos.xz*.0028+vPos.y*.002);
+   float snow=smoothstep(740.,1000.,vPos.y+rock*285.+scree*126.)*smoothstep(.42,.88,n.y);
+   #ifndef LITE
+   vec2 uv=vPos.xz*.051+vPos.y*.043;
+   float lichen=noise(uv*4.1);
+   n=normalize(n+.21*vec3(rock-.39,0.,lichen-.5));
+   rock+=.21*lichen+.39*scree-.29;
+   #endif
+   c=mix(vec3(.35,.31,.29),mix(vec3(.073,.24,.135),vec3(.39,.51,.18),scree),smoothstep(.63,.97,n.y));
+   c=mix(c,vec3(.86,.92,.97),snow);
+   c=mix(vec3(.78,.69,.46),c,smoothstep(-14.,7.,vPos.y+rock*7.))*(.64+.74*rock);
+  }else if(vMat>13.5){
+   c=vec3(.21,.24,.29)+.1*noise(vPos.xz*2.);
+   c+=vec3(.03,.58,.64)*step(.81,fract((localPos.z-abs(localPos.x)*.65)*.019))*step(abs(localPos.x),25.);
+  }
+  if(emission<.5)c=vMat<11.5?surface(c,n,eye,sun,.24,.41):c*(.56+.57*max(0.,dot(n,sun)));
  }else{
   if(vMat>5.5){gl_FragColor=vec4(vColor,1.);return;}
   if(vMat>1.5&&vMat<2.5){
@@ -188,7 +208,7 @@ void main(){
   }else if(vMat>3.5){
    c*=.96+.09*noise(vPos.xz*1.9)+.045*noise(vPos.xz*.15);
   }else if(uTextured>.5)c*=texture2D(uTexture,fract(vUV)).rgb;
-  if(vMat>.5&&vMat<2.5&&abs(n.y)<.48&&vPos.y<430.&&vPos.z> -4450.){
+  if(vMat>.5&&vMat<2.5&&abs(n.y)<.48&&vPos.y<550.&&vPos.z> -4450.){
    vec2 wall=normalize(vec2(n.z,-n.x));
    vec2 uv=vec2(dot(vPos.xz,wall),vPos.y)/vec2(3.35,3.6);
    vec2 cell=fract(uv);
@@ -200,15 +220,19 @@ void main(){
    float reflection=pow(1.-max(0.,dot(eye,n)),3.);
    vec3 glass=mix(vec3(.095,.18,.22),vec3(.38,.54,.64),.58*blind+.26*cell.y);
    glass+=reflection*.23+vec3(.17,.15,.1)*step(.91,blind);
+   emission=win*step(.64,blind)*(1.-uDay)*.94;
+   emission=mix(emission,step(.68,hash(floor(uv/vec2(4.,2.))))*.48*(1.-uDay),smoothstep(440.,1020.,d));
+   glass=mix(glass,mix(vec3(1.,.71,.34),vec3(.75,.9,1.),step(.8,blind)),emission);
+   glass+=.16*pow(max(0.,dot(reflect(-eye,n),sun)),24.);
    vec3 frame=mix(vec3(.78,.73,.65),vec3(.34,.4,.44),style);
    frame*=.77+.23*step(.11,cell.y);
    vec3 facade=mix(frame,glass,win);
    facade*=1.-.33*step(.87,cell.y)*step(cell.y,.94);
    facade+=vec3(.11)*step(.974,cell.y);
    // Suppress sub-pixel window patterns before they shimmer in a banking turn.
-   float farWall=smoothstep(480.,1750.,d);
+   float farWall=smoothstep(305.,1160.,d);
    #ifdef FLAT_NORMALS
-   farWall=max(farWall,smoothstep(.33,1.2,max(fwidth(uv.x),fwidth(uv.y))));
+   farWall=max(farWall,smoothstep(.22,.71,max(fwidth(uv.x),fwidth(uv.y))));
    #endif
    // Keep larger structural bands and reflected sky readable beyond individual windows.
    vec3 distant=mix(frame,vec3(.18,.32,.43),.48+.34*style);
@@ -219,11 +243,28 @@ void main(){
    c=mix(c,mix(facade,distant,farWall),.88);
   }
   float light=max(dot(n,sun),0.);
+  #ifndef LITE
+  // Trace toward the current sun through a compact district height atlas.
+  if(vPos.y<420.&&vPos.z> -4100.&&vPos.z<950.&&abs(vPos.x)<1110.&&d<2600.){
+   vec3 start=vPos+n*4.;
+   float shade=0.;
+   for(int i=1;i<=9;i++){
+    float stepNo=float(i);
+    vec3 p=start+sun*stepNo*stepNo*5.;
+    vec2 tex=(p.xz+vec2(1280.,4100.))/vec2(2560.,5120.);
+    float top=texture2D(uDistrict,tex).r*510.;
+    if(top>1.&&p.y<top&&min(tex.x,tex.y)>0.&&max(tex.x,tex.y)<1.){shade=1.;break;}
+   }
+   light*=1.-.9*shade;
+   c*=1.-.16*shade;
+  }
+  #endif
+  vec3 base=c;
   c*=vec3(.59,.66,.73)+light*vec3(.59,.53,.44);
-  if(vMat<.5&&uTextured>.5){
-   float rim=pow(max(0.,1.-abs(dot(n,eye))),3.);
-   c+=vec3(.95,.86,.72)*.34*pow(max(0.,dot(n,normalize(sun+eye))),46.);
-   c+=vec3(.27,.43,.59)*rim*(.4+.6*max(0.,reflect(-eye,n).y));
+  if(vMat<.5&&(uTextured>.5||vMat>.15)){
+   if(dot(n,eye)<0.)n=-n;
+   float rough=clamp(.30+.19*base.r,.27,.58);
+   c=surface(base,n,eye,sun,.52,rough);
   }
   // Contact shadow under the fuselage and wings on approach and departure.
   float agl=uJet.y-vPos.y;
@@ -235,18 +276,29 @@ void main(){
    c*=1.-.56*(1.-smoothstep(.62,1.2+agl*.04,blob))*(1.-agl/75.);
   }
  }
- float fog=1.-exp(-d*.000205);
+ c*=mix(mix(vec3(.22,.31,.49),vec3(1.),uDay),vec3(1.25),emission);
+ float fog=1.-exp(-d*.000146);
  vec3 haze=mix(vec3(.69,.81,.89),vec3(.99,.89,.73),pow(max(0.,dot(-eye,sun)),4.));
- gl_FragColor=vec4(mix(c,haze,fog),1.);
+ haze=mix(vec3(.095,.15,.265),haze,uDay);
+ haze=mix(haze,vec3(1.,.57,.32),.54*(1.-abs(2.*uDay-1.)));
+ gl_FragColor=vec4(mix(c,haze,fog),sea?1.-uReflect*.5:1.);
 }
 `;
  let shader=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};
  let pr=this.pr=gl.createProgram();gl.attachShader(pr,shader(gl.VERTEX_SHADER,vs));gl.attachShader(pr,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);
- gl.vertexAttrib4f(gl.getAttribLocation(pr,'aSite'),0,0,0,0);this.attrs=['aPos','aNormal','aColor','aMat','aUV'].map(n=>gl.getAttribLocation(pr,n));this.uni=Object.fromEntries(['uVP','uModel','uEye','uJet','uTexture','uTextured','uNormal','uTime','uShadow'].map(n=>[n,gl.getUniformLocation(pr,n)]));gl.enable(gl.DEPTH_TEST);const sky=new Mesh();sky.box(0,-17000,0,34000,34000,34000,'#ffffff',7);
- this.sky=this.upload(sky);this.white=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.white);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.vertexAttrib4f(gl.getAttribLocation(pr,'aSite'),0,0,0,0);this.attrs=['aPos','aNormal','aColor','aMat','aUV'].map(n=>gl.getAttribLocation(pr,n));this.uni=Object.fromEntries(['uDistrict','uSun','uDay','uReflect','uVP','uModel','uEye','uJet','uTexture','uTextured','uNormal','uTime','uShadow'].map(n=>[n,gl.getUniformLocation(pr,n)]));gl.enable(gl.DEPTH_TEST);const sky=new Mesh();sky.box(0,-17000,0,34000,34000,34000,'#ffffff',7);
+ this.lens=low?null:lens(gl);this.sky=this.upload(sky);this.white=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.white);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
  }
  upload(m){let gl=this.gl,b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.v),gl.STATIC_DRAW);return {b,count:m.v.length/12}}
- begin(eye,target,up,fov,jet){let gl=this.gl,c=this.canvas,dpr=Math.min(devicePixelRatio||1,this.low?1:1.75)*this.resScale,scale=Math.min(dpr,Math.sqrt((this.low?1152000:3500000)/Math.max(1,c.clientWidth*c.clientHeight))),w=Math.max(1,Math.round(c.clientWidth*scale)),h=Math.max(1,Math.round(c.clientHeight*scale));if(c.width!==w||c.height!==h){c.width=w;c.height=h}gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);this.vp=mul(perspective(w/h,fov),view(eye,target,up));gl.uniformMatrix4fv(this.uni.uVP,false,this.vp);gl.uniform3fv(this.uni.uEye,eye);gl.uniform4f(this.uni.uJet,jet?.x||0,jet?.y??5000,jet?.z||0,jet?.h||0);this.eye=eye;gl.uniform1f(this.uni.uTime,performance.now()/1000);gl.uniform1i(this.uni.uNormal,1);gl.uniform1i(this.uni.uShadow,2);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.shadow||this.white);gl.activeTexture(gl.TEXTURE0)}
+ begin(eye,target,up,fov,jet){let gl=this.gl,c=this.canvas,dpr=Math.min(devicePixelRatio||1,this.low?1:1.75)*this.resScale,scale=Math.min(dpr,Math.sqrt((this.low?1152000:3500000)/Math.max(1,c.clientWidth*c.clientHeight))),w=Math.max(1,Math.round(c.clientWidth*scale)),h=Math.max(1,Math.round(c.clientHeight*scale));if(c.width!==w||c.height!==h){c.width=w;c.height=h}this.composite=this.resScale>.72&&this.lens?.start(w,h);
+ this.fov=fov||PI/3;this.jet=jet;this.view=view(eye,target,up);
+ const time=this.clock??performance.now()/1000;
+ const phase=this.light==='night'?PI:this.light==='day'?0:this.light==='sunset'?PI/2:time*.009;
+ this.day=Math.max(0,Math.min(1,.5+cos(phase)*.83));
+ this.sun=[-.84*cos(phase*.8),.1+.77*Math.abs(cos(phase)),.41+sin(phase*.8)*.68];
+ gl.uniform3fv(this.uni.uSun,this.sun);gl.uniform1f(this.uni.uDay,this.day);
+ gl.uniform1f(this.uni.uReflect,this.composite?1:0);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);this.vp=mul(perspective(w/h,fov),view(eye,target,up));gl.uniformMatrix4fv(this.uni.uVP,false,this.vp);gl.uniform3fv(this.uni.uEye,eye);gl.uniform4f(this.uni.uJet,jet?.x||0,jet?.y??5000,jet?.z||0,jet?.h||0);this.eye=eye;gl.uniform1f(this.uni.uTime,performance.now()/1000);gl.uniform1i(this.uni.uNormal,1);gl.uniform1i(this.uni.uDistrict,3);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.district||this.white);gl.uniform1i(this.uni.uShadow,2);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.shadow||this.white);gl.activeTexture(gl.TEXTURE0)}
+ end(){if(this.composite)this.lens.end(this,this.fov,this.jet,this.view)}
  drawSky(){this.draw(this.sky,transform(...this.eye))}
  visible({x,y,z,radius}){
   const m=this.vp;
@@ -262,6 +314,13 @@ void main(){
   return [(m[0]*x+m[4]*y+m[8]*z+m[12])/w,(m[1]*x+m[5]*y+m[9]*z+m[13])/w,w]
  }
  uploadIndexed(vertices,indices){let gl=this.gl,b=gl.createBuffer(),ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);return {b,ib,count:indices.length}}
+ setDistrict(bytes){
+  if(this.low)return;
+  const gl=this.gl;
+  this.district=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.district);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,512,1024,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,bytes);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ }
  setShadows(bytes){
   const gl=this.gl;
   this.shadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.shadow);

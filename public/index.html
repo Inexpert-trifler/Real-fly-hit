@@ -1,19 +1,19 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skyline Air Racing</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/flight.css"></head><body>
 <div id="sky"><canvas id="world"></canvas></div><div class="shade"></div>
 <header><div class="brand"><span class="mark">≋</span><span>SKYLINE <b>AVIATION</b><small>FLIGHT OPERATIONS</small></span></div><div class="topright"><span class="live"><i></i> <span id="status">LOADING ISLAND</span></span><button id="graphics" class="iconbtn" aria-label="Graphics quality" title="Graphics quality">⚙</button><button id="help" class="iconbtn" aria-label="Flight controls">?</button></div></header>
-<main id="home"><section class="hero"><div class="eyebrow"><span class="line"></span> AIR RACING SERIES</div><h1>SKYLINE<br><em>AIR RACING</em></h1><p>Take off and chase the rings over the city. Every race draws a new course.</p><div class="actions"><button class="primary" id="multiplayer"> <span>◈</span> Multiplayer <b>↗</b></button><button class="secondary" id="race">Solo race</button><button class="secondary" id="solo">Free flight</button></div><div class="meta"><span>◉ &nbsp; 2–5 PILOTS</span><span>◇ &nbsp; 3 LAPS · 8 GATES</span></div></section>
-<section class="fleet"><div class="fleethead"><div><div class="eyebrow"><span class="line"></span> AIRCRAFT BAY</div><h2>Choose your aircraft</h2></div><div id="count">01 / 07</div></div><div id="cards"></div></section></main>
+<main id="home"><section class="hero"><div class="eyebrow"><span class="line"></span> AIR RACING SERIES</div><h1>SKYLINE<br><em>AIR RACING</em></h1><p>Thread the towers, fly the vertical loop and race back across the archipelago.</p><div class="format"><button aria-pressed="true" id="stunt">Stunt circuit</button><button aria-pressed="false" id="classic">Classic</button></div><div class="actions"><button class="primary" id="multiplayer"> <span>◈</span> Multiplayer <b>↗</b></button><button class="secondary" id="race">Solo race</button><button class="secondary" id="solo">Free flight</button></div><div class="meta"><span>◉ &nbsp; 2–5 PILOTS</span><span>◇ &nbsp; 3 LAPS · <span id="gateCount">41</span> GATES</span></div></section>
+<section class="fleet"><div class="fleethead"><div><div class="eyebrow"><span class="line"></span> AIRCRAFT BAY</div><h2>Choose your aircraft</h2></div><div id="count">01 / 08</div></div><div id="cards"></div></section></main>
 <div id="tag" class="plane-tag"><span class="dot"></span><div><small>SELECTED AIRCRAFT</small><strong id="tagname">F-14 Tomcat</strong></div></div>
 <div id="modal" class="modal hidden"><div class="panel"><button id="close" class="close" aria-label="Close">×</button><div id="panelbody"></div></div></div>
 <div id="hud" class="hidden">
  <canvas id="instruments" aria-hidden="true"></canvas>
  <div class="mission glass">
   <div class="mission-title"><svg viewBox="0 0 32 24"><path d="M0 4h29L16 22l-4-6h6l5-7H4zM3 12h13l-3 4H6z"/></svg><b id="mode"></b><time id="clock"></time></div>
-  <div id="standing"><span id="place"></span><span>LAP <b id="lap"></b> / 3</span><span>GATE <b id="gate"></b> / 8</span></div>
-  <div id="splits"></div>
+  <div id="standing"><span id="place"></span><span>LAP <b id="lap"></b> / 3</span><span>GATE <b id="gate"></b> / <span id="total">41</span></span></div>
+  <div id="splits"></div><div id="sector"></div>
  </div>
  <div class="toolbar">
-  <button id="practice" title="Toggle practice drone (T)" aria-label="Toggle practice drone"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/></svg><span>Drone</span><kbd>T</kbd></button>
+  <button id="director" title="Toggle steering assist (G)">Assist <kbd>G</kbd></button><button id="practice" title="Toggle practice drone (T)" aria-label="Toggle practice drone"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/></svg><span>Drone</span><kbd>T</kbd></button>
   <button id="camera" title="Change view (C)" aria-label="Change camera view"><svg viewBox="0 0 24 24"><path d="M2 6h5l2-3h6l2 3h5v14H2z"/><circle cx="12" cy="13" r="4"/></svg><span id="viewName"></span><kbd>C</kbd></button>
   <button id="sound" title="Toggle flight audio" aria-label="Toggle flight audio"><svg viewBox="0 0 24 24"><path d="M2 9h5l6-5v16l-6-5H2z"/><path id="silent" d="M16 9l6 6m0-6l-6 6"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
   <button id="exit" aria-label="Exit flight" title="Exit flight"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></svg></button>

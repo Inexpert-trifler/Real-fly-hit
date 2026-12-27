@@ -5,12 +5,14 @@ import {readFileSync} from 'node:fs';
 import * as motion from '../public/flight.js';
 import * as battle from '../public/battle.js';
 import {views} from '../public/camera.js';
+import * as stunt from '../public/circuit.js';
+import {terrainHeight} from '../public/combat.js';
 import * as shared from '../public/shared.js';
 
 function setup(){
  const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  const controls={};
- const ctx=vm.createContext({...shared,...battle,...motion,views,crypto,performance,document:{body:{classList:{add(){}}},querySelectorAll:()=>[]},window:{addEventListener(){}},
+ const ctx=vm.createContext({...shared,...battle,...motion,...stunt,views,crypto,performance,document:{body:{classList:{add(){}}},querySelectorAll:()=>[]},window:{addEventListener(){}},
   $:id=>controls[id]??={addEventListener(){},setAttribute(){}},show(){},closeModal(){},openModal(kind){controls.modal=kind},trimAircraft(){},
   island:{ground:()=>0},room:null,flight:null,selected:0,keys:new Set(),mouse:[0,0],drag:null});
  vm.runInContext(source.slice(source.indexOf('function resetPlane'),source.indexOf('function frame(t)')),ctx);
@@ -64,4 +66,25 @@ test('a downed pilot cannot skip the timer and can still receive the multiplayer
  f.downUntil=-1;ctx.update(.01);
  assert.equal(shared.distance(f,f.path[4]),0);assert.equal(f.hp,100);assert.ok(f.air);
  f.awaiting=true;ctx.finish(42000);assert.equal(controls.modal,'result');assert.equal(f.awaiting,false)
+});
+
+test('stunt controls, four loop respawns, lap transitions and the result screen',()=>{
+ const {ctx,controls}=setup();
+ controls.stunt={getAttribute:()=>'true'};
+ const grid=readFileSync(new URL('../public/island/height.bin',import.meta.url));
+ ctx.island.ground=(x,z)=>terrainHeight(grid,x,z);
+ ctx.crypto={getRandomValues:()=>[31415926]};
+ ctx.selected=7;ctx.startFlight(true);
+ const f=ctx.flight;
+ f.start=-100;ctx.press('KeyG');ctx.press('Space');ctx.press('KeyW');
+ let resets=0;
+ for(let i=0;i<40000&&!f.finished;i++){
+  if(f.air)ctx.keys.delete('KeyW');
+  if(f.loop&&f.gate===resets+7&&resets<4){
+   ctx.press('KeyR');assert.ok(f.loop);resets++
+  }
+  ctx.update(1/30);
+  assert.ok(!f.impact,'collision at '+f.gate)
+ }
+ assert.equal(resets,4);assert.equal(f.lap,3);assert.equal(controls.modal,'result')
 });

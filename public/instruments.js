@@ -10,6 +10,7 @@ const value=(id,s)=>{const node=$(id);if(node.textContent!==String(s))node.textC
 const toggle=(id,on)=>$(id).classList.toggle('hidden',!on);
 const meters=d=>d>=1000?(d/1000).toFixed(2)+' KM':Math.round(d)+' M';
 function warning(f,ground){
+ if(f.stunt&&f.gate>=13&&f.gate<=21&&f.v>169)return 'Spiral  ·  Brake to 460 km/h';
  if(f.stalled)return 'Stall · nose down + power';
  if(f.lowSpeed)return 'Low speed · ease bank + power';
  const dx=f.v*Math.sin(f.track)*Math.cos(f.gamma);
@@ -41,6 +42,10 @@ export function status(f,t,latest,room,ground){
   }
   $('needle').style.transform='rotate('+(bearing(f,g)-f.h-Math.PI/2)+'rad)';
   value('range',meters(distance(f,g)));value('climb',(dy>0?'↑ ':dy<0?'↓ ':'')+Math.abs(dy)+' M');
+  if(f.stunt){
+   const cue=f.gust?'CROSSWIND':f.loop?'LOOP  /  STEER INSIDE':g.section.toUpperCase();
+   value('sector',cue);
+  }
   if(room){
    const order=[...latest.players].sort((a,b)=>(b.lap-a.lap)||(b.gate-a.gate)||(a.finished-b.finished)||
     ((a.pos?distance(a.pos,gates[a.gate]):Infinity)-(b.pos?distance(b.pos,gates[b.gate]):Infinity)));
@@ -63,11 +68,11 @@ export function status(f,t,latest,room,ground){
  value('kills',room||f.practice||f.kills?'KOs  '+two(f.kills):'');
  toggle('launch',!f.air);toggle('fire',f.air);
  const touch=matchMedia('(pointer:coarse)').matches;
- const alert=f.air&&!f.downUntil&&!f.finished&&!f.awaiting?warning(f,ground):'';
+ const alert=!f.loop&&f.air&&!f.downUntil&&!f.finished&&!f.awaiting?warning(f,ground):'';
  const prompt=f.downUntil?'Knocked down  ·  '+Math.max(0,(f.downUntil-t)/1000).toFixed(1)+' s':
   f.awaiting?'Confirming finish':t<f.start?'Start in '+Math.ceil((f.start-t)/1000):
-  alert|| (t<f.noticeUntil?f.notice:f.rollout?'Rollout · braking':!f.air?(f.rolling?(touch?'Hold ▲ to lift off':'Hold W to lift off'):(touch?'Tap take off':'Press space to take off')):
-  f.hurtUntil>t?'Taking fire':f.safeUntil>t?'Shield  ·  '+Math.ceil(shield)+' s':'');
+  alert|| (t<f.noticeUntil?f.notice:f.rollout?'Rollout · braking':!f.air?(f.rolling?(touch?'Hold ▲ to lift off':'Hold W to lift off'):(touch?'Tap take off':f.stunt?'Space to take off   ·   G for assist':'Press space to take off')):
+  f.stunt&&f.missed?'Missed gate  ·  Resetting':f.hurtUntil>t?'Taking fire':f.safeUntil>t?'Shield  ·  '+Math.ceil(shield)+' s':'');
  value('prompt',prompt);$('prompt').classList.toggle('danger',!!f.downUntil||f.hurtUntil>t||!!alert)
 }
 function compass(c,f,w,h){
@@ -99,8 +104,8 @@ function compass(c,f,w,h){
  c.restore()
 }
 function drawGate(c,f,w,h,project){
- const g=f.path[f.gate],p=project(g.x,g.y+103,g.z);
- const label=f.gate===7?(f.lap===2?'FINISH':'LAP LINE'):'GATE '+two(f.gate+1);
+ const g=f.path[f.gate],p=project(g.x,g.y+(g.finish?140:103),g.z);
+ const label=f.gate===f.path.length-1?(f.lap===2?'FINISH':'LAP LINE'):'GATE '+two(f.gate+1);
  c.save();c.textAlign='center';c.font='900 11px Arial';
  if(p&&p[0]>50&&p[0]<w-50&&p[1]>h*.17&&p[1]<h*.82){
   c.translate(p[0],p[1]-10);c.fillStyle=gold;c.fillRect(-35,-10,70,19);
@@ -178,6 +183,29 @@ export function instruments(f,t,targets,cam,renderer,ground){
   return p&&[w*.5*(1+p[0]),h*.5*(1-p[1]),p[2]]
  }
  effects(c,f,t,cam,project,scale,renderer.low);
+ if(f.flash&&t-f.flash<550){
+  const a=(t-f.flash)/550;
+  c.save();c.globalCompositeOperation='lighter';
+  const r=Math.min(w,h)*(.14+.42*a),x=w/2,y=h*.62;
+  const burst=c.createRadialGradient(x,y,0,x,y,r);
+  burst.addColorStop(0,'#fff8c7');burst.addColorStop(.24,'#ff9621');burst.addColorStop(1,'transparent');
+  c.globalAlpha=1-a;disc(c,x,y,r,burst);
+  for(let j=0;j<62;j++){
+   const b=j*2.4,k=(.2+j%13*.1)*r;
+   line(c,x+Math.cos(b)*k,y+Math.sin(b)*k,x+Math.cos(b)*(k+14),y+Math.sin(b)*(k+14),'#ffd37c',2)
+  }
+  c.restore()
+ }
+ if(f.sparkTime&&t-f.sparkTime<820){
+  const s=(t-f.sparkTime)/1000;
+  c.save();c.globalAlpha=1-s/.82;
+  for(let i=0;i<(renderer.low?32:86);i++){
+   const a=i*2.4,r=(.16+(i%11)*.021+s*(.45+(i%7)*.1))*Math.min(w,h);
+   const x=w*.5+Math.cos(a)*r,y=h*.48+Math.sin(a)*r+190*s*s;
+   line(c,x,y,x+Math.cos(a)*13,y+Math.sin(a)*13,i%2?gold:mint,2)
+  }
+  c.restore()
+ }
  if(f.view===2&&!f.downUntil)cockpit(c,f,w,h,scale);
  if(!f.downUntil){
   if(f.race)drawGate(c,f,w,h,project);

@@ -1,3 +1,5 @@
+import {stuntCourse,structures,interact,enterLoop,flyLoop,coords,director} from './circuit.js';
+import {stuntRenderer} from './stunts.js';
 import {resetMotion,advanceFlight} from './flight.js';
 import {camera,views} from './camera.js';
 import {radar} from './radar.js';
@@ -13,11 +15,21 @@ let quality='auto';try{quality=localStorage.getItem('skyline-quality')||'auto'}c
 const smallDevice=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4||(navigator.deviceMemory&&navigator.deviceMemory<=4);
 const low=quality==='low'||(quality==='auto'&&smallDevice);
 const loaded=new Map();
-let island,drawRadar;
+let island,drawRadar,trackScene,showcase;
 function ready(ok){$('race').disabled=$('solo').disabled=$('multiplayer').disabled=!ok;$('status').textContent=ok?'FLIGHT SYSTEMS ONLINE':'LOADING ISLAND'}
 ready(false);
 try{renderer=new Renderer($('world'),low);scene=renderer.upload(airport());gateModel=renderer.upload(ring());previewGate=renderer.upload(ring(false))}
 catch(e){$('fatal').textContent='Flight graphics could not start. Enable WebGL in your browser. '+e.message;show($('fatal'))}
+if(renderer){
+ try{renderer.light=localStorage.getItem('skyline-light')||'cycle'}catch{}
+ trackScene=stuntRenderer(renderer);
+ const path=stuntCourse(42);showcase={path,parts:structures(path)}
+}
+for(const id of ['stunt','classic'])$(id).onclick=()=>{
+ for(const name of ['stunt','classic'])$(name).setAttribute('aria-pressed',String(name===id));
+ $('gateCount').textContent=id==='stunt'?stuntCourse(0).length:8;
+ document.querySelector('.hero p').textContent=id==='stunt'?'Thread the towers, fly the vertical loop and race back across the archipelago.':'Race through eight gates on a new route over the island.'
+};
 if(renderer)loadIsland(renderer).then(map=>{island=map;drawRadar=radar($('radar'),map.grid);ready(true)}).catch(e=>{console.error(e);$('fatal').textContent='Island loading failed. Reload to retry.';show($('fatal'))});
 let manifest=[];
 if(renderer)fetch('/models/manifest.json').then(r=>r.json()).then(entries=>{manifest=entries;warmSelected()}).catch(err=>console.warn('Aircraft manifest unavailable',err));
@@ -51,12 +63,12 @@ function ensureModel(i,detail){
  return loaded.get(key)||null
 }
 function silhouette(i){
- let slugs=['f14','su34','l39','su24','su57','viggen','mig29'];
+ let slugs=['f14','su34','l39','su24','su57','viggen','mig29','kx8'];
  return `<img class="aircraft-thumb" src="/models/${slugs[i]}.webp" alt="" loading="lazy">`;
 }
 function cards(){
  $('cards').innerHTML=aircraft.map((a,i)=>`<button class="card ${i===selected?'selected':''}" data-index="${i}" aria-pressed="${i===selected}"><span class="num">0${i+1}</span>${silhouette(i)}<strong>${a.name}</strong><small>${a.type}</small></button>`).join('');
- $('count').textContent=`0${selected+1} / 07`;$('tagname').textContent=aircraft[selected].name;
+ $('count').textContent=`0${selected+1} / 0${aircraft.length}`;$('tagname').textContent=aircraft[selected].name;
  let active=$('cards').querySelector('.selected'),strip=$('cards');
  if(active&&strip.scrollWidth>strip.clientWidth)strip.scrollLeft=active.offsetLeft-strip.offsetLeft-(strip.clientWidth-active.offsetWidth)/2;
  $('cards').querySelectorAll('button').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.index);warmSelected();trimAircraft();cards()});
@@ -64,8 +76,8 @@ function cards(){
 function openModal(kind,html){modalKind=kind;$('panelbody').innerHTML=html;show($('modal'));$('close').style.display=['lobby','result'].includes(kind)?'none':''}
 function closeModal(){show($('modal'),false);modalKind=''}
 $('close').onclick=closeModal;$('modal').onclick=e=>{if(e.target===$('modal')&&!['lobby','result'].includes(modalKind))closeModal()};
-$('graphics').onclick=()=>{openModal('graphics',`<div class="eyebrow">DISPLAY SETTINGS</div><h2>Graphics quality</h2><p>Auto selects a lighter scene and aircraft detail on touch and lower-power devices.</p><label for="quality">Quality preset</label><select id="quality"><option value="auto">Auto</option><option value="high">High detail</option><option value="low">Performance</option></select><div class="row"><button class="primary" id="applyQuality">Apply and reload</button></div>`);$('quality').value=quality};
-$('help').onclick=()=>openModal('help',`<div class="eyebrow">FLIGHT MANUAL</div><h2>Flight controls</h2><div class="controlslist"><b>Space</b><span>Set takeoff power</span><b>W / S</b><span>Pull up / push down</span><b>A / D</b><span>Bank left / right</span><b>Q / E</b><span>Fine rudder left / right</span><b>Shift / X</b><span>Set more / less power</span><b>B</b><span>Hold speed brake</span><b>Mouse drag</b><span>Steer while holding</span><b>R</b><span>Respawn at last gate</span><b>C</b><span>Chase, long chase, cockpit, nose</span><b>M</b><span>Zoom the radar</span><b>F</b><span>Hold to fire while airborne</span><b>T</b><span>Practice drone in free flight</span></div><p>Hold W during takeoff. Release it once the cyan flight-path marker points toward the gate. The marker shows where you’re moving. The white sight shows where the guns point.</p><p>Use the blue preview to plan your next turn. Level the wings to climb or descend faster. Hold B to slow down before tight gates. If you stall, level the wings, lower the nose and add power. Pull up gently once speed returns.</p><p>Four hits knock down a rival. A short shield protects you on respawn until you fire. Use the speaker to mute or restore engines, wind and combat sounds. The cockpit muffles outside noise. Fly through the gold ring toward the blue preview. R returns you to the last cleared gate, or the runway before gate one.</p><small>Adapted terrain and lighting from <a href="https://sketchfab.com/3d-models/map-gta-5-detailed-8d38ade4513e4ea9aa61f10256826459" target="_blank" rel="noopener">Map_gta_5_detailed by FrontSphynx553</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>`);
+$('graphics').onclick=()=>{openModal('graphics',`<div class="eyebrow">DISPLAY SETTINGS</div><h2>Graphics quality</h2><p>Auto selects a lighter scene and aircraft detail on touch and lower-power devices.</p><label for="quality">Quality preset</label><select id="quality"><option value="auto">Auto</option><option value="high">High detail</option><option value="low">Performance</option></select><label for="light">Lighting</label><select id="light"><option value="cycle">Day and night cycle</option><option value="day">Day</option><option value="sunset">Sunset</option><option value="night">Night</option></select><div class="row"><button class="primary" id="applyQuality">Apply and reload</button></div>`);$('light').value=renderer.light;$('quality').value=quality};
+$('help').onclick=()=>openModal('help',`<div class="eyebrow">FLIGHT MANUAL</div><h2>Flight controls</h2><div class="controlslist"><b>G / Assist</b><span>Stunt steering assist when controls are released. Steer within the guided vertical loop.</span><b>Space</b><span>Set takeoff power</span><b>W / S</b><span>Pull up / push down</span><b>A / D</b><span>Bank left / right</span><b>Q / E</b><span>Fine rudder left / right</span><b>Shift / X</b><span>Set more / less power</span><b>B</b><span>Hold speed brake</span><b>Mouse drag</b><span>Steer while holding</span><b>R</b><span>Respawn at last gate</span><b>C</b><span>Chase, long chase, cockpit, nose</span><b>M</b><span>Zoom the radar</span><b>F</b><span>Hold to fire while airborne</span><b>T</b><span>Practice drone in free flight</span></div><p>Hold W during takeoff. Release it once the cyan flight-path marker points toward the gate. The marker shows where you’re moving. The white sight shows where the guns point.</p><p>Use the blue preview to plan your next turn. Level the wings to climb or descend faster. Hold B to slow down before tight gates. If you stall, level the wings, lower the nose and add power. Pull up gently once speed returns.</p><p>Four hits knock down a rival. A short shield protects you on respawn until you fire. Use the speaker to mute or restore engines, wind and combat sounds. The cockpit muffles outside noise. Fly through the gold ring toward the blue preview. R returns you to the last cleared gate, or the runway before gate one.</p><small>Adapted terrain and lighting from <a href="https://sketchfab.com/3d-models/map-gta-5-detailed-8d38ade4513e4ea9aa61f10256826459" target="_blank" rel="noopener">Map_gta_5_detailed by FrontSphynx553</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>`);
 $('race').onclick=()=>startFlight(true);
 $('solo').onclick=()=>startFlight(false);
 $('multiplayer').onclick=()=>openModal('join',`<div class="eyebrow">NETWORK FLIGHT</div><h2>Multiplayer hangar</h2><p>Create a room or join your friends with their room code. Up to five pilots can race. Hold F to fire once airborne. Knocked-down pilots return to their last checkpoint.</p><label for="pilot">Pilot name</label><input id="pilot" maxlength="18" value="Pilot"><label for="code">Room code</label><input id="code" maxlength="6" placeholder="ABC123" style="text-transform:uppercase"><div class="row"><button class="primary" id="create">Create room</button><button class="secondary" id="join">Join room</button></div><p class="error" id="err"></p>`);
@@ -75,11 +87,11 @@ $('panelbody').addEventListener('click',async e=>{
  if(id==='create'||id==='join'){
  audio.unlock();
  let name=$('pilot').value.trim()||'Pilot',code=$('code').value.trim().toUpperCase();
- try{let r=await api(id,{name,code,plane:selected});room=r;connect()}catch(err){$('err').textContent=err.message}
+ try{let r=await api(id,{name,code,plane:selected,stunt:$('stunt').getAttribute('aria-pressed')==='true'});room=r;connect()}catch(err){$('err').textContent=err.message}
  }
  if(id==='startRace'){try{await api('start',room)}catch(err){$('lobbyErr').textContent=err.message}}
  if(id==='leaveRoom')leaveRoom();
- if(id==='applyQuality'){try{localStorage.setItem('skyline-quality',$('quality').value)}catch{}location.reload()}
+ if(id==='applyQuality'){try{localStorage.setItem('skyline-light',$('light').value);localStorage.setItem('skyline-quality',$('quality').value)}catch{}location.reload()}
 });
 function connect(){
  openModal('lobby',`<div class="eyebrow">ROOM LOBBY</div><h2>Ready for departure</h2><div class="roomcode">${room.code}</div><p>Share this code with pilots connected to this game server.</p><ul class="players" id="players"></ul><div class="row"><button class="primary" id="startRace">Start race</button><button class="secondary" id="leaveRoom">Leave</button></div><p class="error" id="lobbyErr"></p>`);
@@ -114,6 +126,7 @@ async function pollRoom(session){
 }
 function renderLobby(){
  if(modalKind!=='lobby')return;
+ $('panelbody').querySelector('h2').textContent=latest.stunt?'Stunt circuit':'Classic race';
  $('players').replaceChildren(...latest.players.map(p=>{let li=document.createElement('li');li.textContent='●  '+p.name+' · '+aircraft[p.plane].name+(p.id===latest.host?' · Host':'');return li}));
  $('startRace').disabled=latest.host!==room.playerId||latest.players.length<2;
  $('startRace').textContent=latest.host===room.playerId?'Start race':'Waiting for host';
@@ -125,15 +138,22 @@ function resetPlane(report=true){
  if(room&&!spawn.air)spawn.x=[0,-15,15,-30,30][latest.players.findIndex(p=>p.id===room.playerId)]||0;
  Object.assign(f,spawn,{drone:null,queued:false,firing:false,vapor:[]});
  resetMotion(f);
+ f.loop=null;f.missed=0;f.gust=0;f.impact=0;f.flash=0;
+ const lastGate=f.path?.[f.gate-1];
+ if(f.stunt&&lastGate?.arc>=0&&lastGate.arc<2*Math.PI)enterLoop(f,lastGate);
  keys.clear();mouse=[0,0];drag=null;
  if(report)notice(spawn.air?'Respawned at gate '+(f.gate||f.path.length):'Back on runway')
 }
 function startFlight(race){
  const seed=room?latest.seed:crypto.getRandomValues(new Uint32Array(1))[0];
  const start=performance.now()+(race?(room?latest.start-latest.now:3000):0);
- flight={race,start,path:race?course(seed):null,passes:[],gate:0,lap:0,finished:false,notice:'',noticeUntil:0,
+ const stunt=race&&(room?latest.stunt:$('stunt').getAttribute?.('aria-pressed')==='true');
+ const path=race?(stunt?stuntCourse(seed):course(seed)):null;
+ flight={race,start,path,stunt,parts:stunt?structures(path):[],assist:false,passes:[],gate:0,lap:0,finished:false,notice:'',noticeUntil:0,
   plane:selected,view:0,wide:false,online:!!room,...newBattle()};
  resetPlane(false);document.body.classList.add('flying');show($('hud'));
+ show($('director'),!!stunt);$('director').setAttribute('aria-pressed','false');
+ $('sector').textContent='';$('total').textContent=path?.length||0;
  show($('standing'),race);show($('nav'),race);show($('practice'),!race);
  $('splits').innerHTML=race?'<i></i>'.repeat(flight.path.length):'';
  $('callsign').textContent=aircraft[selected].name;
@@ -153,6 +173,14 @@ function finish(ms){
 }
 function checkGate(f,from){
  if(!f.race||!f.air||f.awaiting||!crosses(from,f,f.path,f.gate))return;
+ if(f.stunt){
+  const g=f.path[f.gate];
+  f.sparkTime=performance.now();f.missed=0;
+  if(g.arc===0)enterLoop(f,g);
+  if(g.arc===2*Math.PI){
+   f.loop=null;f.p=f.gamma=f.h=f.track=f.r=f.rollRate=f.verticalSpeed=0;f.alpha=null
+  }
+ }
  const number=f.lap*f.path.length+f.gate;
  if(room)f.passes.push({number,from,to:{x:f.x,y:f.y,z:f.z}});
  if(++f.gate===f.path.length){
@@ -167,6 +195,12 @@ function checkGate(f,from){
 }
 async function exitFlight(){audio.stop();flight=null;keys.clear();document.body.classList.remove('flying');show($('hud'),false);closeModal();if(room)await leaveRoom();trimAircraft()}
 $('exit').onclick=exitFlight;
+function toggleDirector(){
+ if(!flight?.stunt)return;
+ flight.assist=!flight.assist;$('director').setAttribute('aria-pressed',String(flight.assist));
+ notice(flight.assist?'Assist on  ·  Release controls to follow route':'Manual steering')
+}
+$('director').onclick=toggleDirector;
 function changeView(){
  if(!flight)return;
  flight.view=(flight.view+1)%views.length;
@@ -201,10 +235,11 @@ window.addEventListener('pointerdown',()=>{if(flight&&audio.context?.state!=='ru
 function press(k){
  if(!flight||flight.finished)return;
  if(audio.context?.state!=='running')audio.unlock();
+ if(k==='KeyG')return toggleDirector();
  if(k==='KeyC')return changeView();
  if(k==='KeyM')return zoomChart();
  if(k==='KeyT')return practice();
- if(flight.downUntil)return;
+ if(flight.downUntil||flight.impact)return;
  if(k==='KeyR')return resetPlane();
  if(k==='KeyF'&&flight.air)flight.queued=true;
  if(k==='Space'&&!flight.air&&!flight.rollout){flight.rolling=true;flight.throttle=1}
@@ -231,6 +266,10 @@ function update(dt){
  let f=flight,a=aircraft[selected],key=(...ks)=>ks.some(k=>keys.has(k))?1:0;
  const t=performance.now();
  if(f.finished||f.awaiting||t<f.start)return;
+ if(f.impact){
+  if(t>=f.impact){f.impact=0;resetPlane(false)}
+  return
+ }
  if(f.downUntil){
   if(t>=f.downUntil){f.downUntil=0;f.hp=100;resetPlane()}
   return
@@ -240,10 +279,21 @@ function update(dt){
  const pitch=clamp(key('KeyW','ArrowUp')-key('KeyS','ArrowDown')+mouse[1],-1,1);
  const rudder=key('KeyE')-key('KeyQ');
  const throttle=key('ShiftLeft','ShiftRight')-key('KeyX','ControlLeft','ControlRight');
- const event=advanceFlight(f,a,{turn,pitch,rudder,throttle,brake:key('KeyB')},dt,island.ground);
+ const input={turn,pitch,rudder,throttle,brake:key('KeyB')};
+ if(f.stunt&&f.assist&&f.air&&!f.loop)director(f,a,input);
+ const event=f.loop?(flyLoop(f,input,dt)?'Crash':null):advanceFlight(f,a,input,dt,island.ground);
+ if(f.stunt&&f.air&&!f.loop&&interact(f.parts,from,f,(t-f.start)/1000,dt)){
+  f.impact=t+550;f.firing=f.queued=false;f.flash=t;
+  audio.play('blast',0);notice('Impact  ·  Checkpoint reset');return
+ }
  if(event==='Crash')return resetPlane();
  if(event)notice(event);
  checkGate(f,from);
+ if(f.stunt&&!f.finished&&!f.awaiting&&f.air&&!f.loop){
+  const g=f.path[f.gate],d=coords(f,g)[2];
+  if(d>30||distance(f,g)>3100)f.missed+=dt;else f.missed=0;
+  if(f.missed>2.2){resetPlane(false);notice('Missed gate  ·  Try again');return}
+ }
  f.firing=f.air&&!f.finished&&!f.awaiting&&!!key('KeyF');
  battleStep(f,t,dt,island.ground,notice)
 }
@@ -259,14 +309,17 @@ function frame(t){
  }
  if(flight)update(dt);
  if(renderer){
+ renderer.clock=flight?Math.max(0,(t-flight.start)/1000):0;
  if(!flight){
- const narrow=innerWidth<800, drift=Math.sin(t*.000095)*60;
+ const narrow=innerWidth<800, portrait=innerWidth/innerHeight<.82, drift=Math.sin(t*.000095)*60;
  const x=-925+drift,y=495,z=-2340;
  const eye=[x-18,y+7,z+12];
- renderer.begin(eye,[x-(narrow?1:4),y-(narrow?-.8:1.8),z-(narrow?2:7)]);
- island?.draw(eye);renderer.draw(scene);renderer.drawSky();
+ renderer.begin(eye,portrait?[x,y+2.4,z]:[x-(narrow?1:4),y-(narrow?-.8:1.8),z-(narrow?2:7)]);
+ island?.draw(eye);renderer.draw(scene);
+ if($('stunt').getAttribute('aria-pressed')==='true')trackScene.draw(showcase.path,showcase.parts,t/1000,-1);
+ renderer.drawSky();
  const model=transform(x,y,z,2.91,.04,-.23);
- for(let j=0;j<12;j++)if(j%4!==3)model[j]*=narrow?.94:1.46;
+ for(let j=0;j<12;j++)if(j%4!==3)model[j]*=portrait?Math.min(1.08,innerWidth/innerHeight*2.08):narrow?.94:1.46;
  const homeJet=low?ensureModel(selected,'low'):(loaded.get(manifest[selected]?.slug+'-high')||ensureModel(selected,'low'));
  if(homeJet)renderer.draw(homeJet,model);
  }else{
@@ -275,7 +328,8 @@ function frame(t){
  audio.update(f,targets);
  renderer.begin(cam.eye,cam.target,cam.up,cam.fov,f.downUntil?null:f);
  island.draw(cam.eye);renderer.draw(scene);
- if(f.race){
+ if(f.stunt)trackScene.draw(f.path,f.parts,(t-f.start)/1000,f.gate);
+ else if(f.race){
   const gates=f.path,g=gates[f.gate],prev=gates[(f.gate+gates.length-1)%gates.length];
   const next=gates[(f.gate+1)%gates.length];
   renderer.draw(gateModel,transform(g.x,g.y,g.z,bearing(prev,g)));
@@ -288,7 +342,7 @@ function frame(t){
   }
  }
  if(cam.external&&!f.downUntil){
-  const jet=ensureModel(selected,low?'low':'high');
+  const jet=ensureModel(selected,low?'low':'high')||ensureModel(selected,'low');
   cam.loaded=!!jet?.parts;
   if(jet)renderer.draw(jet,cam.model)
  }
@@ -297,6 +351,7 @@ function frame(t){
  drawRadar(f,t,targets);
  status(f,t,latest,room,island.ground)
  }
+ renderer.end();
  }
  requestAnimationFrame(frame)
 }requestAnimationFrame(frame);
