@@ -3,7 +3,10 @@ import {redisStore} from '../lib/redis.js';
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({error:'POST required'})}
- let url=process.env.UPSTASH_REDIS_REST_URL,token=process.env.UPSTASH_REDIS_REST_TOKEN;
+ const env=process.env;
+ const [url,token]=env.UPSTASH_REDIS_REST_URL&&env.UPSTASH_REDIS_REST_TOKEN
+  ? [env.UPSTASH_REDIS_REST_URL,env.UPSTASH_REDIS_REST_TOKEN]
+  : [env.KV_REST_API_URL,env.KV_REST_API_TOKEN];
  if(!url||!token)return res.status(503).json({error:'Multiplayer storage is not configured'});
  try{
   let body=typeof req.body==='string'?JSON.parse(req.body):req.body;

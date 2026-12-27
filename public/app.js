@@ -30,7 +30,7 @@ for(const id of ['stunt','classic'])$(id).onclick=()=>{
  $('gateCount').textContent=id==='stunt'?stuntCourse(0).length:8;
  document.querySelector('.hero p').textContent=id==='stunt'?'Thread the towers, fly the vertical loop and race back across the archipelago.':'Race through eight gates on a new route over the island.'
 };
-if(renderer)loadIsland(renderer).then(map=>{island=map;drawRadar=radar($('radar'),map.grid);ready(true)}).catch(e=>{console.error(e);$('fatal').textContent='Island loading failed. Reload to retry.';show($('fatal'))});
+if(renderer)loadIsland(renderer).then(map=>{island=map;drawRadar=radar($('radar'),map.grid);ready(true);if(invitation()&&!modalKind)$('multiplayer').click()}).catch(e=>{console.error(e);$('fatal').textContent='Island loading failed. Reload to retry.';show($('fatal'))});
 let manifest=[];
 if(renderer)fetch('/models/manifest.json').then(r=>r.json()).then(entries=>{manifest=entries;warmSelected()}).catch(err=>console.warn('Aircraft manifest unavailable',err));
 function warmSelected(){
@@ -80,21 +80,71 @@ $('graphics').onclick=()=>{openModal('graphics',`<div class="eyebrow">DISPLAY SE
 $('help').onclick=()=>openModal('help',`<div class="eyebrow">FLIGHT MANUAL</div><h2>Flight controls</h2><div class="controlslist"><b>G / Assist</b><span>Stunt steering assist when controls are released. Steer within the guided vertical loop.</span><b>Space</b><span>Set takeoff power</span><b>W / S</b><span>Pull up / push down</span><b>A / D</b><span>Bank left / right</span><b>Q / E</b><span>Fine rudder left / right</span><b>Shift / X</b><span>Set more / less power</span><b>B</b><span>Hold speed brake</span><b>Mouse drag</b><span>Steer while holding</span><b>R</b><span>Respawn at last gate</span><b>C</b><span>Chase, long chase, cockpit, nose</span><b>M</b><span>Zoom the radar</span><b>F</b><span>Hold to fire while airborne</span><b>T</b><span>Practice drone in free flight</span></div><p>Hold W during takeoff. Release it once the cyan flight-path marker points toward the gate. The marker shows where you’re moving. The white sight shows where the guns point.</p><p>Use the blue preview to plan your next turn. Level the wings to climb or descend faster. Hold B to slow down before tight gates. If you stall, level the wings, lower the nose and add power. Pull up gently once speed returns.</p><p>Four hits knock down a rival. A short shield protects you on respawn until you fire. Use the speaker to mute or restore engines, wind and combat sounds. The cockpit muffles outside noise. Fly through the gold ring toward the blue preview. R returns you to the last cleared gate, or the runway before gate one.</p><small>Adapted terrain and lighting from <a href="https://sketchfab.com/3d-models/map-gta-5-detailed-8d38ade4513e4ea9aa61f10256826459" target="_blank" rel="noopener">Map_gta_5_detailed by FrontSphynx553</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>`);
 $('race').onclick=()=>startFlight(true);
 $('solo').onclick=()=>startFlight(false);
-$('multiplayer').onclick=()=>openModal('join',`<div class="eyebrow">NETWORK FLIGHT</div><h2>Multiplayer hangar</h2><p>Create a room or join your friends with their room code. Up to five pilots can race. Hold F to fire once airborne. Knocked-down pilots return to their last checkpoint.</p><label for="pilot">Pilot name</label><input id="pilot" maxlength="18" value="Pilot"><label for="code">Room code</label><input id="code" maxlength="6" placeholder="ABC123" style="text-transform:uppercase"><div class="row"><button class="primary" id="create">Create room</button><button class="secondary" id="join">Join room</button></div><p class="error" id="err"></p>`);
+function invitation(){
+ const code=new URLSearchParams(location.hash.slice(1)).get('room')?.toUpperCase();
+ return /^[0-9A-F]{6}$/.test(code||'')?code:''
+}
+function inviteLink(code){
+ const url=new URL(location.pathname,location.origin);
+ url.hash='room='+code;
+ return url.href
+}
+window.addEventListener('hashchange',()=>{
+ if(island&&invitation()&&!room&&!flight&&!modalKind)$('multiplayer').click()
+});
+$('multiplayer').onclick=()=>{
+ const invite=invitation();
+ openModal('join',`<div class="eyebrow">NETWORK FLIGHT · 2–5 PILOTS</div>
+  <h2>${invite?'Join the race':'Multiplayer hangar'}</h2>
+  <p>${invite?'Choose a jet and join your friends.':'Create a room and send your friends the invite link, or enter a code to join.'}</p>
+  <label for="pilot">Pilot name</label><input id="pilot" maxlength="18" placeholder="Pilot" autocomplete="nickname">
+  <label for="jetSelect">Aircraft</label><select id="jetSelect">${aircraft.map((a,i)=>`<option value="${i}">${a.name}</option>`).join('')}</select>
+  <label for="code">Room code</label><input id="code" maxlength="6" placeholder="ABC123" autocomplete="off" style="text-transform:uppercase">
+  <div class="row"><button class="${invite?'secondary':'primary'}" id="create">Create room</button><button class="${invite?'primary':'secondary'}" id="join">Join room</button></div>
+  <p class="error" role="alert" id="err"></p>`);
+ $('code').value=invite;
+ $('jetSelect').value=selected;
+ $('jetSelect').onchange=()=>{selected=Number($('jetSelect').value);warmSelected();trimAircraft();cards()}
+};
 async function api(action,body){let res=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,action})});let data=await res.json();if(!res.ok)throw Error(data.error||'Network error');return data}
 $('panelbody').addEventListener('click',async e=>{
  let id=e.target.closest('button')?.id;
  if(id==='create'||id==='join'){
  audio.unlock();
  let name=$('pilot').value.trim()||'Pilot',code=$('code').value.trim().toUpperCase();
- try{let r=await api(id,{name,code,plane:selected,stunt:$('stunt').getAttribute('aria-pressed')==='true'});room=r;connect()}catch(err){$('err').textContent=err.message}
+ if(id==='join'&&!/^[A-F0-9]{6}$/.test(code)){$('err').textContent='Enter a six-character room code.';return}
+ const panel=$('err');
+ $('join').disabled=$('create').disabled=$('jetSelect').disabled=true;
+ panel.textContent='';
+ try{
+  const r=await api(id,{name,code,plane:selected,stunt:$('stunt').getAttribute('aria-pressed')==='true'});
+  if(modalKind!=='join'||panel!==$('err')){await api('leave',r);return}
+  if(invitation())history.replaceState(null,'',location.pathname+location.search);
+  room=r;connect()
+ }catch(err){
+  if(panel===$('err')){panel.textContent=err.message;$('join').disabled=$('create').disabled=$('jetSelect').disabled=false}
  }
- if(id==='startRace'){try{await api('start',room)}catch(err){$('lobbyErr').textContent=err.message}}
+ }
+ if(id==='copyInvite'&&room){
+  const button=$('copyInvite'),link=inviteLink(room.code);
+  try{
+   await navigator.clipboard.writeText(link);
+   button.textContent='Link copied';
+   setTimeout(()=>button.textContent='Copy invite link',2500)
+  }catch{
+   const field=$('inviteUrl');
+   if(field){field.value=link;show(field);field.select()}
+  }
+ }
+ if(id==='startRace'){
+  $('startRace').disabled=true;
+  try{await api('start',room)}catch(err){if($('lobbyErr'))$('lobbyErr').textContent=err.message}
+ }
  if(id==='leaveRoom')leaveRoom();
  if(id==='applyQuality'){try{localStorage.setItem('skyline-light',$('light').value);localStorage.setItem('skyline-quality',$('quality').value)}catch{}location.reload()}
 });
 function connect(){
- openModal('lobby',`<div class="eyebrow">ROOM LOBBY</div><h2>Ready for departure</h2><div class="roomcode">${room.code}</div><p>Share this code with pilots connected to this game server.</p><ul class="players" id="players"></ul><div class="row"><button class="primary" id="startRace">Start race</button><button class="secondary" id="leaveRoom">Leave</button></div><p class="error" id="lobbyErr"></p>`);
+ openModal('lobby',`<div class="eyebrow">ROOM LOBBY</div><h2>Ready for departure</h2><div class="invite"><div class="roomcode">${room.code}</div><button class="secondary" id="copyInvite">Copy invite link</button></div><input id="inviteUrl" class="hidden" aria-label="Room invite link" readonly><p id="lobbyHelp">Share the link or room code before takeoff.</p><ul class="players" id="players"></ul><div class="row"><button class="primary" id="startRace" disabled>Start race</button><button class="secondary" id="leaveRoom">Leave</button></div><p class="error" id="lobbyErr"></p>`);
  pollRoom(room);
 }
 async function pollRoom(session){
@@ -122,11 +172,13 @@ async function pollRoom(session){
   if(/expired|not found/i.test(err.message)){await exitFlight();openModal('error','<h2>Room disconnected</h2><p>Your room session expired. Please create or join a room again.</p>');return}
   if(modalKind==='lobby'&&$('lobbyErr'))$('lobbyErr').textContent='Connection interrupted. Retrying…';
  }
- if(room===session)setTimeout(()=>pollRoom(session),flight?200:1000);
+ if(room===session)setTimeout(()=>pollRoom(session),flight&&!flight.finished?200:1000);
 }
 function renderLobby(){
  if(modalKind!=='lobby')return;
  $('panelbody').querySelector('h2').textContent=latest.stunt?'Stunt circuit':'Classic race';
+ $('lobbyHelp').textContent=latest.players.length+' / 5 pilots · '+(latest.players.length===1?'Invite a friend to start':latest.host===room.playerId?'Start when everyone has joined':'Waiting for the host');
+ if($('lobbyErr').textContent.startsWith('Connection interrupted'))$('lobbyErr').textContent='';
  $('players').replaceChildren(...latest.players.map(p=>{let li=document.createElement('li');li.textContent='●  '+p.name+' · '+aircraft[p.plane].name+(p.id===latest.host?' · Host':'');return li}));
  $('startRace').disabled=latest.host!==room.playerId||latest.players.length<2;
  $('startRace').textContent=latest.host===room.playerId?'Start race':'Waiting for host';

@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {handleRoom} from './lib/rooms.js';
+import {handleRoom,sessionTimeout} from './lib/rooms.js';
 const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'public');
 const data=new Map();
 const store={get:async c=>data.get(c)||null,cas:async(c,old,next)=>{
@@ -25,5 +25,5 @@ const server=http.createServer(async(req,res)=>{
  fs.readFile(file,(err,bytes)=>{if(err)return res.writeHead(404).end('Not found');res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(bytes)});
  }catch{if(!res.headersSent)send(res,500,{error:'Server error'});else res.end()}
 });
-setInterval(()=>{for(let [c,s] of data){let r=JSON.parse(s);if(r.players.every(p=>Date.now()-p.seen>=20000))data.delete(c)}},30000).unref();
+setInterval(()=>{for(let [c,s] of data){let r=JSON.parse(s);if(r.players.every(p=>Date.now()-p.seen>=sessionTimeout(r)))data.delete(c)}},30000).unref();
 server.listen(Number(process.env.PORT)||3000,'0.0.0.0',()=>console.log('Skyline Air Racing: http://localhost:'+(process.env.PORT||3000)));

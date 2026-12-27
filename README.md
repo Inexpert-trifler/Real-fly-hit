@@ -15,6 +15,10 @@ Choose **Stunt circuit** or **Classic** before starting a solo race or creating 
 
 The new islands use sampled ridged noise. Their triangles and the collision surface use the same heights. New building collisions use conservative footprints, so the space underneath the viaduct and around stepped roofs is restricted. Stunt structure collisions use local clearance volumes sampled along the flight segment. Decorative lights and distant guide rings are visual cues. The flight client handles physical contact, while the room service checks ordered 3D gate crossings.
 
+## Racing with friends
+
+Open Multiplayer, choose a name and jet, then select Create room. Copy the invite link from the lobby. Friends can open it to prefill the code or use Multiplayer and type the code manually. The URL contains only the six-character invitation code. Each pilot chooses Join room. The host starts after everyone has joined. Rooms allow two to five players and close to new pilots at the start.
+
 ## Local development
 
 Requires Node.js 18 or newer. No packages need to be installed.
@@ -53,7 +57,7 @@ The static game lives in `public/` and the Node.js function is `api/room.js`. `v
 
 1. Put the project in a Git repository and import it into Vercel.
 2. Set the project root to this directory. Use the Other framework preset.
-3. Configure a Redis REST database compatible with the Upstash REST command API. Add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in Vercel Project Settings → Environment Variables for the intended environments.
+3. Connect Upstash for Redis through Vercel Storage. The server reads the sensitive `KV_REST_API_URL` and `KV_REST_API_TOKEN` pair. For a standalone Upstash REST database, add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in Vercel Project Settings → Environment Variables for the intended environments.
 4. Deploy. Open the deployment URL in two browsers, create a room, join using its code, and start a race.
 
 The Redis token is server-side only. The API returns a clear error when storage is unconfigured. Local development uses memory and needs no Redis service. Rooms expire after inactivity and use atomic compare-and-set updates in Redis. Multiplayer polls up to five times per second per active player, which consumes function and Redis requests. Review service limits and costs before opening the game to a large audience. This casual prototype accepts client-reported positions and has no production anti-cheat or rate limiting.

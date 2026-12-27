@@ -49,3 +49,10 @@ body.flying #world{touch-action:none;user-select:none;-webkit-user-select:none}
  .shade{background:linear-gradient(180deg,#091c31bb,#0f213590 28%,transparent 50%,transparent 69%,#091825ed 84%,#081827)}
  .hero p,.meta{text-shadow:0 1px 4px #0b1830;color:#f4fbff}
 }
+.invite{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.invite button{font-size:13px;padding:10px 12px}
+#panelbody .row button{margin:0;padding:13px 9px}
+#panelbody button:disabled{opacity:.55;cursor:default}
+#panelbody .error{font-size:13px;color:#ffb0a1}
+#panelbody .error:empty{display:none}
+#inviteUrl{margin-top:10px}
