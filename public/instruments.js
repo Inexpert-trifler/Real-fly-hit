@@ -48,13 +48,20 @@ export function status(f,t,latest,room,ground){
    value('sector',cue);
   }
   if(room){
+   const serverOnly=!latest.players.some(p=>t-f.rivals.get(p.id)?.peerAt<freshFor);
    const order=latest.players.map(p=>{
     if(p.finished)return p;
+    // In fallback mode compare both jets at the snapshot timestamp.
+    // Comparing a local live pose to a delayed rival gives both a false lead.
+    if(serverOnly&&p.pos&&Number.isFinite(p.posAt)){
+     const q=p.pos,dt=Math.max(0,Math.min(.8,(latest.now-p.posAt)/1000));
+     const [dx,dy,dz]=direction({h:q.track??q.h,p:q.gamma??q.p});
+     const d=q.v*dt;
+     return {...p,pos:{x:q.x+d*dx,y:q.y+d*dy,z:q.z+d*dz}}
+    }
     if(p.id===room.playerId)return {...p,pos:f,gate:f.gate,lap:f.lap};
     const peer=f.rivals.get(p.id);
     if(!peer?.display)return p;
-    // Compare current rendered positions even on server-only links. Ranking
-    // a live jet against an older snapshot gives each pilot a false lead.
     const direct=t-peer.peerAt<freshFor&&Number.isInteger(peer.peerGate)&&
      gates[peer.peerGate]&&Number.isInteger(peer.peerLap);
     return {...p,pos:peer.display,gate:direct?peer.peerGate:p.gate,lap:direct?peer.peerLap:p.lap}

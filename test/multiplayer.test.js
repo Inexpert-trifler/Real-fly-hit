@@ -25,7 +25,7 @@ test('race HUD keeps running before first peer frame, with partial mesh and on s
   status(f,100,data,room,()=>0);
   assert.equal(nodes.get('place').textContent,'P1 / 5');
   // The other pilot has overtaken us since the last server snapshot.
-  f.rivals.get(other.id).display.z-=90;
+  other.posAt=data.now-400;other.pos.v=100;
   status(f,175,data,room,()=>0);
   assert.equal(nodes.get('place').textContent,'P2 / 5');
   receiveMotion(f,other.id,{life:0,reset:0,gate:1,lap:0,hp:100,pos:{...f}},150);
