@@ -52,12 +52,12 @@ export function status(f,t,latest,room,ground){
     if(p.finished)return p;
     if(p.id===room.playerId)return {...p,pos:f,gate:f.gate,lap:f.lap};
     const peer=f.rivals.get(p.id);
-    // A server pose exists on the runway before any WebRTC packet arrives.
-    // Keep server standings until we have a fresh, complete peer sample.
-    if(!peer?.display||!(t-peer.peerAt<freshFor)||
-       !Number.isInteger(peer.peerGate)||!gates[peer.peerGate]||
-       !Number.isInteger(peer.peerLap))return p;
-    return {...p,pos:peer.display,gate:peer.peerGate,lap:peer.peerLap}
+    if(!peer?.display)return p;
+    // Compare current rendered positions even on server-only links. Ranking
+    // a live jet against an older snapshot gives each pilot a false lead.
+    const direct=t-peer.peerAt<freshFor&&Number.isInteger(peer.peerGate)&&
+     gates[peer.peerGate]&&Number.isInteger(peer.peerLap);
+    return {...p,pos:peer.display,gate:direct?peer.peerGate:p.gate,lap:direct?peer.peerLap:p.lap}
    }).sort((a,b)=>(b.lap-a.lap)||(b.gate-a.gate)||(a.finished-b.finished)||
     ((a.pos?distance(a.pos,gates[a.gate]):Infinity)-(b.pos?distance(b.pos,gates[b.gate]):Infinity)));
    value('place','P'+(order.findIndex(p=>p.id===room.playerId)+1)+' / '+order.length)

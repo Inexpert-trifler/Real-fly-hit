@@ -23,9 +23,13 @@ test('race HUD keeps running before first peer frame, with partial mesh and on s
   const [me,other]=data.players,room={playerId:me.id};
   syncBattle(f,data,me,0,()=>{});
   status(f,100,data,room,()=>0);
-  assert.match(nodes.get('place').textContent,/P\d \/ 5/);
+  assert.equal(nodes.get('place').textContent,'P1 / 5');
+  // The other pilot has overtaken us since the last server snapshot.
+  f.rivals.get(other.id).display.z-=90;
+  status(f,175,data,room,()=>0);
+  assert.equal(nodes.get('place').textContent,'P2 / 5');
   receiveMotion(f,other.id,{life:0,reset:0,gate:1,lap:0,hp:100,pos:{...f}},150);
-  status(f,200,data,room,()=>0);
+  status(f,290,data,room,()=>0);
   assert.notEqual(nodes.get('place').textContent,'P1 / 5');
   status(f,1250,data,room,()=>0)
  }finally{delete globalThis.document;delete globalThis.matchMedia}
