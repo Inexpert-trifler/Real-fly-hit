@@ -42,8 +42,15 @@ export function syncBattle(f,data,me,now,notice){
   const entry={...old,...p};
   if(!live){
    const target=p.pos&&!p.finished?p.pos:null;
-   const age=Math.min(700,Math.max(0,data.now-(p.posAt??data.now))+(data.latency||0));
-   sample(entry,target,now-age,false,old&&old.life!==p.life);
+   const at=now-Math.max(0,data.now-(p.posAt??data.now))-(data.latency||0);
+   // A peer can have sent hundreds of frames since its last Redis heartbeat.
+   // Never rewind a moving aircraft to that old heartbeat on channel loss.
+   const changedLife=old&&old.life!==p.life;
+   if(!target||changedLife||!old?.display||p.posAt==null||
+      (at>old.at&&p.posAt!==old.serverSample)){
+    sample(entry,target,at,false,changedLife);
+    entry.serverSample=p.posAt
+   }
    entry.safe=!!target&&p.safeUntil>data.now;
    if(target&&p.shot&&p.shot.at!==old?.shot?.at&&data.now-p.shot.at<550&&now-(old?.lastFire??-Infinity)>235){
     effect(f,'fire',target,now,p.id);entry.lastFire=now

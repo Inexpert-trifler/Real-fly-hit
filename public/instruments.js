@@ -52,7 +52,11 @@ export function status(f,t,latest,room,ground){
     if(p.finished)return p;
     if(p.id===room.playerId)return {...p,pos:f,gate:f.gate,lap:f.lap};
     const peer=f.rivals.get(p.id);
-    if(!peer?.display||t-peer.peerAt>=freshFor||peer.peerGate>=gates.length)return p;
+    // A server pose exists on the runway before any WebRTC packet arrives.
+    // Keep server standings until we have a fresh, complete peer sample.
+    if(!peer?.display||!(t-peer.peerAt<freshFor)||
+       !Number.isInteger(peer.peerGate)||!gates[peer.peerGate]||
+       !Number.isInteger(peer.peerLap))return p;
     return {...p,pos:peer.display,gate:peer.peerGate,lap:peer.peerLap}
    }).sort((a,b)=>(b.lap-a.lap)||(b.gate-a.gate)||(a.finished-b.finished)||
     ((a.pos?distance(a.pos,gates[a.gate]):Infinity)-(b.pos?distance(b.pos,gates[b.gate]):Infinity)));

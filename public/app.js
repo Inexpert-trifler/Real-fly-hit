@@ -211,7 +211,7 @@ function connect(){
  if(session.direct)net.mesh=formation(session.playerId,(id,frame,t)=>{
   if(room===session&&flight)receiveMotion(flight,id,frame,t)
  },()=>{net.urgent=true});
- net.timer=setInterval(()=>pollRoom(session,net),75);
+ net.timer=setInterval(()=>pollRoom(session,net),40);
  pollRoom(session,net)
 }
 async function pollRoom(session,net){
@@ -237,7 +237,11 @@ async function pollRoom(session,net){
   net.mesh?.sync(data,sent);
   data.latency=Math.min(500,(performance.now()-t)/2);
   latest=data;
-  if(!f&&(!low||!distant.length))for(const p of data.players)if(p.id!==session.playerId)ensureModel(p.plane,'low');
+  // Avoid unpacking several rival models at once on the runway.
+  if(!f&&(!low||!distant.length)){
+   const pending=data.players.find(p=>p.id!==session.playerId&&manifest[p.plane]&&!loaded.has(manifest[p.plane].slug+'-low'));
+   if(pending)ensureModel(pending.plane,'low')
+  }
   if(data.phase==='lobby')renderLobby();
   else{
    if(!flight){closeModal();startFlight(true)}
@@ -508,8 +512,11 @@ function frame(t){
   if(renderer.visible({...p,radius:9})){
    const range=distance(p,f);
    const proxy=distant[p.plane];
-   const close=range<(low?75:245)&&(!low||!room||latest.players.length<4);
-   const rivalJet=close||!proxy?ensureModel(p.plane,'low')||proxy:proxy;
+   let rivalJet=proxy;
+   if(!proxy||(!room&&range<(low?75:245)))rivalJet=ensureModel(p.plane,'low')||proxy;
+   else if(room&&!low&&range<(latest.players.length>=4?80:245)){
+    rivalJet=loaded.get(manifest[p.plane]?.slug+'-low')||proxy
+   }
    if(rivalJet)renderer.draw(rivalJet,transform(p.x,p.y,p.z,p.h,p.p,-p.r));
   }
  }

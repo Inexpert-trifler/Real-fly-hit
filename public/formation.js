@@ -26,7 +26,7 @@ function gather(pc){
  if(pc.iceGatheringState==='complete')return;
  return new Promise(resolve=>{
   const done=()=>{clearTimeout(timer);pc.onicegatheringstatechange=null;resolve()};
-  const timer=setTimeout(done,1800);
+  const timer=setTimeout(done,2800);
   pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')done()}
  })
 }
@@ -91,6 +91,11 @@ export function formation(self,receive,wake){
    const now=performance.now();
    for(const [id,link] of links){
     if(!peers.some(p=>p.id===id))drop(id);
+    else if(data.phase==='race'&&data.now-data.start>3000&&link.channel?.readyState==='open'&&now-link.last>2600){
+     // A one-way link can stay open on the sender. Closing both ends
+     // tells the sender to resume server updates immediately.
+     fail(id)
+    }
     else if(link.channel?.readyState!=='open'&&now-link.created>16000)fail(id)
    }
    for(const p of peers)if(self<p.id&&!links.has(p.id)&&now>=(retry.get(p.id)||0))negotiate(p.id);
@@ -112,8 +117,10 @@ export function formation(self,receive,wake){
    return link?.channel?.readyState==='open'&&(t===undefined||t-link.last<freshFor)
   },
   send(f,t){
-   if(t<next||!links.size)return;
-   next=t+frameTime-1;
+   if(t+1<next||!links.size)return;
+   // Carry the fractional interval across frames on 30/45/90 Hz displays.
+   // Skip missed slots after a stall instead of sending a backlog.
+   next=(next&&t-next<frameTime?next:t)+frameTime;
    const frame=encodeFrame(f,++seq,t);
    for(const [id,{channel}] of links){
     if(channel?.readyState!=='open'||channel.bufferedAmount>1024)continue;
@@ -135,6 +142,6 @@ export function syncDelay({lobby,alone,conserve,direct,finished,combat,events,ai
  if(events)return 260;
  if(aimed&&direct&&!conserve)return 700;
  if(alone)return 8500;
- if(!direct)return conserve?800:350;
+ if(!direct)return conserve?800:240;
  return 8000
 }
