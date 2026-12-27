@@ -83,3 +83,7 @@ test('swept wing clearance catches a fast crossing between frames',()=>{
  const clear={x:0,y:0,z:-20};
  assert.equal(interact([p],{...clear,z:20},clear,.06,.12),null)
 });
+
+test('heavy jets can line up with the offshore tunnel on sharp approaches',()=>{
+ for(const seed of [5592343686,13980859215])for(const index of [1,3])simulate(aircraft[index],seed)
+});

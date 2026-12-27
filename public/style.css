@@ -56,3 +56,8 @@ body.flying #world{touch-action:none;user-select:none;-webkit-user-select:none}
 #panelbody .error{font-size:13px;color:#ffb0a1}
 #panelbody .error:empty{display:none}
 #inviteUrl{margin-top:10px}
+
+.panel .direct-option{display:flex;align-items:center;gap:8px;font-weight:700;color:#dffeff}
+.direct-option input{width:auto;margin:0;accent-color:#55f6df}
+.direct-option+small{display:block;color:#b9ccd8;line-height:1.4;font-size:11px}
+.peer-tag{float:right;color:#71efd9;letter-spacing:.08em;font-size:10px;line-height:1.7}

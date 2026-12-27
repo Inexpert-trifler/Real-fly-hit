@@ -16,7 +16,7 @@ const server=http.createServer(async(req,res)=>{
  let u=new URL(req.url,'http://localhost');
  if(u.pathname==='/api/room'){
   if(req.method!=='POST')return send(res,405,{error:'POST required'});
-  let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4096)return send(res,413,{error:'Request too large'})}
+  let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>24576)return send(res,413,{error:'Request too large'})}
   let b;try{b=JSON.parse(raw)}catch{return send(res,400,{error:'Invalid JSON'})}
   let result=await handleRoom(store,b);return send(res,result.status,result.body);
  }

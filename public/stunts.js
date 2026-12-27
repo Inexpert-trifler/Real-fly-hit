@@ -1,5 +1,5 @@
 import {Mesh,transform} from './render.js';
-import {motion,loopPoint,at} from './circuit.js';
+import {motion,loopPoint,at,joinedPoint} from './circuit.js';
 const red='#f0234e',blue='#04cedf',white='#fcffff',dark='#14263c',gold='#ffae1a',tau=Math.PI*2;
 function band(m,r,w,z,depth,color,mat=11,half=false,n=48,start=0){
  const p=(i,a,d)=>[a*Math.cos(i*tau/n),-a*Math.sin(i*tau/n),d];
@@ -14,12 +14,17 @@ function sleeve(m,l,color,half){
  for(let i=0;i<steps;i++){
   const p=(j,z)=>[115*Math.cos(j*tau/48),-115*Math.sin(j*tau/48),z];
   m.quad(p(i,-l/2),p(i,l/2),p(i+1,l/2),p(i+1,-l/2),color,8);
-  if(i%4===0)m.quad(p(i,-l/2),p(i,l/2),p(i+.21,l/2),p(i+.21,-l/2),color,11)
+  if(i%4===0){
+   const rib=(j,z)=>[113.9*Math.cos(j*tau/48),-113.9*Math.sin(j*tau/48),z];
+   m.quad(rib(i,-l/2),rib(i,l/2),rib(i+.26,l/2),rib(i+.26,-l/2),color,11)
+  }
  }
  const count=Math.ceil(l/92);
  for(let i=0;i<=count;i++){
   const z=l*(i/count-.5);
-  band(m,112,6,z,10,color,11,half);
+  const rim=!i||i===count;
+  band(m,112,6,z,rim?14:8,rim?'#27364c':color,11,half);
+  if(rim)band(m,109,3,z,12,color,11,half);
   if(!i||i===count||i%3===0)band(m,111,1,z,2.4,white,12,half)
  }
 }
@@ -34,6 +39,8 @@ function deck(m,l,color,ramp){
   for(const s of [-1,1]){
    strip(s*65,s*78,.2,.2,i%2?white:color,11);
    strip(s*78,s*84,13,13,color,11);
+   strip(s*77.7,s*77.7,10,11.5,white,12);
+   strip(s*84.3,s*84.3,-5,-2,dark,11);
    for(const x of [78,84])strip(s*x,s*x,-7,13,i%2?color:white,11);
    strip(s*60,s*63,.3,.3,white,12);
    if(i%5<2)strip(s*30,s*32,.4,.4,white,12)
@@ -113,13 +120,21 @@ function build(p){
    }
   }break
  }
+ if(p.entry||p.exit){
+  // Mesh +Z faces backward. Blend towards each miter over the final
+  // 160 metres so the long straight part keeps a regular rib spacing.
+  for(let i=0;i<m.v.length;i+=12){
+   const [x,y,d]=joinedPoint(p,m.v[i],m.v[i+1],-m.v[i+2]);
+   m.v[i]=x;m.v[i+1]=y;m.v[i+2]=-d
+  }
+ }
  return m
 }
 export function stuntRenderer(renderer){
  const staticMeshes=new Map(),dynamicMeshes=new Map();
  let previous;
  function mesh(p){
-  const cache=p.length?dynamicMeshes:staticMeshes,key=p.kind+(p.blue?'b':'')+(p.length||'');
+  const cache=p.length?dynamicMeshes:staticMeshes,key=p.length?p:p.kind;
   if(!cache.has(key))cache.set(key,renderer.upload(build(p)));
   return cache.get(key)
  }
@@ -149,6 +164,7 @@ export function stuntRenderer(renderer){
   if(visible({x:195,y:1010,z:-6400},680))renderer.draw(mesh({kind:'loop'}));
   for(const [i,g] of path.entries()){
    if(!visible(g,163))continue;
+   if(gate>=0&&!g.finish&&(i-gate+path.length)%path.length>2)continue;
    const mat=transform(g.x,g.y,g.z,g.yaw,g.pitch);
    if(g.finish&&gate>path.length-5)renderer.draw(mesh({kind:'finish'}),mat);
    if(i===gate&&!g.finish)renderer.draw(mesh({kind:'gate'}),mat);

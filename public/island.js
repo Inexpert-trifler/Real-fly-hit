@@ -1,7 +1,8 @@
 import {terrainHeight} from './combat.js';
 import {scenery} from './scenery.js';
 import {regionDraw} from './region-draw.js';
-import {trees} from './region.js';
+import {coast} from './coast.js';
+import {trees,tiles,step} from './region.js';
 import {Mesh} from './render.js';
 export function airport(){
  const m=new Mesh();
@@ -18,20 +19,43 @@ export function airport(){
   rect(35*s,0,.55,1340,'#faf5df',.07);
   rect(5*s,0,1.8,1230,'#33363c',.04);
   for(let z=-660;z<=660;z+=24)m.box(38*s,0,z,.55,.42,.55,'#fff1bf',12);
-  for(let z=-630;z<640;z+=42)rect(0,z,1,22,'#fffef5',.1);
+  if(s===1)for(let z=-630;z<640;z+=42)if(z<465||z>520)rect(0,z,1,22,'#fffef5',.1);
   for(let j=0;j<6;j++)for(const side of [-1,1])rect(side*(4+j*5),s*634,3,32,'#fffbec',.12);
   for(let j=0;j<3;j++)for(const side of [-1,1])rect(side*15,s*(535-j*90),j?3:7,28,'#fffde8',.1);
-  for(let z of [-586,-240,240,586]){
+  if(s===1)for(let z of [-586,-240,240,586]){
    rect(60,z,49,28,'#686965',-.25);
    rect(69,z,58,.55,'#ffce50',.03);
   }
  }
+ for(let i=0;i<2;i++){
+  const x=i?5:-5;
+  for(const z of [477,492,507])rect(x,z,7,2.1,'#f9f5dc',.16);
+  rect(x+2.5,500,2,15,'#f9f5dc',.16);
+  rect(x+2.5,485,2,15,'#f9f5dc',.16);
+  if(i)rect(x-2.5,485,2,15,'#f9f5dc',.16)
+ }
+ for(let i=0;i<9;i++)for(const s of [-1,1]){
+  const z=-635+i*150;
+  m.box(40*s,-.85,z,1.2,1.3,3.5,i%2?'#d45b38':'#f5f1e4');
+  m.box(40*s,.46,z,1,.33,3,'#d7faff',12)
+ }
  rect(98,0,.55,1320,'#ffd058',-.05);
  for(let z=-380;z<=380;z+=152){
-  m.box(217,-1,z,78,22,114,'#b4bec3',1);
-  m.box(217,21,z,82,2,118,'#d6dadd');
-  m.box(177,0,z,2,16,90,'#667985',1);
-  for(let i=-2;i<=2;i++)m.box(175,0,z+i*21,2,19,1.1,'#dcd9cb');
+  m.box(217,-1,z,78,22,114,'#a9b7bc',4);
+  m.box(217,21,z,82,2,118,'#e5e5db');
+  m.box(177,0,z,2,16,90,'#425462',4);
+  m.box(176,17,z,2,2.8,106,'#1d505b');
+  m.box(176,14,z,2,1.6,90,'#263f53');
+  for(let i=-4;i<=4;i++){
+   m.box(175.85,0,z+i*11,.45,13.8,.42,'#c7d6dc');
+   m.box(175.9,14.8,z+i*11,1,1,5,'#d8f1f2',12)
+  }
+  for(const s of [-1,1]){
+   m.box(176,0,z+s*47,3.2,18,3,'#e0dcd2');
+   m.box(177,0,z+s*53,4,6,4,'#f59935');
+   m.box(184,23,z+s*45,.6,2,.6,'#ff443b',12);
+   for(let j=0;j<5;j++)m.box(184+j*14,23,z+s*22,7,.3,37,'#667986')
+  }
   rect(147,z,55,.6,'#ffcd64',-.1);
  }
  m.box(141,-1,-455,13,47,13,'#d1cec4');
@@ -41,18 +65,28 @@ export function airport(){
  return m
 }
 async function read(file){
- const r=await fetch('/island/'+file);
- if(!r.ok)throw Error(file+' unavailable');
- return r
+ for(let i=0;i<3;i++)try{
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
+  let r;
+  try{r=await fetch('/island/'+file,{cache:i?'reload':'default',signal:ctrl.signal})}
+  finally{clearTimeout(timer)}
+  if(!r.ok)throw Error(file+' unavailable');
+  return r
+ }catch(err){
+  if(i===2)throw err;
+  await new Promise(resolve=>setTimeout(resolve,300*(i+1)))
+ }
 }
 async function atlas(name,renderer){
- const image=new Image();image.src='/island/'+name+'.jpg';
- await image.decode();return renderer.texture(image,true,name==='normal')
+ const blob=await (await read(name+'.jpg')).blob(),image=new Image();
+ image.src=URL.createObjectURL(blob);
+ try{await image.decode();return renderer.texture(image,true,name==='normal')}
+ finally{URL.revokeObjectURL(image.src)}
 }
 export async function loadIsland(renderer){
  const [data,height,texture,normal,shadow,sites]=await Promise.all([
   read('terrain.bin').then(r=>r.arrayBuffer()),read('height.bin').then(r=>r.arrayBuffer()),
-  atlas('land',renderer),renderer.low?null:atlas('normal',renderer),read('shadow.bin').then(r=>r.arrayBuffer()),read('sites.bin').then(r=>r.arrayBuffer())
+  atlas('land',renderer),renderer.low?null:atlas('normal',renderer).catch(()=>null),read('shadow.bin').then(r=>r.arrayBuffer()).catch(()=>new ArrayBuffer(1920000)),read('sites.bin').then(r=>r.arrayBuffer()).catch(()=>new ArrayBuffer(0))
  ]);
  renderer.setShadows(new Uint8Array(shadow));
  const size=new DataView(data).getUint32(0,true);
@@ -80,6 +114,7 @@ export async function loadIsland(renderer){
  const seeds=new Float32Array(sites.byteLength/4+extra.length);
  seeds.set(extra);seeds.set(new Float32Array(sites),extra.length);
  const grid=new Uint8Array(height),drawDetails=scenery(renderer,seeds.buffer);
+ renderer.setCoast(coast(grid,tiles,step));
  return {
   grid,
   ground:(x,z)=>terrainHeight(grid,x,z),

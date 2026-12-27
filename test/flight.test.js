@@ -12,7 +12,7 @@ import * as shared from '../public/shared.js';
 function setup(){
  const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
  const controls={};
- const ctx=vm.createContext({...shared,...battle,...motion,...stunt,views,crypto,performance,document:{body:{classList:{add(){}}},querySelectorAll:()=>[]},window:{addEventListener(){}},
+ const ctx=vm.createContext({...shared,...battle,...motion,...stunt,views,crypto,performance,document:{addEventListener(){},body:{classList:{add(){}}},querySelectorAll:()=>[]},window:{addEventListener(){}},
   $:id=>controls[id]??={addEventListener(){},setAttribute(){}},show(){},closeModal(){},openModal(kind){controls.modal=kind},trimAircraft(){},
   island:{ground:()=>0},room:null,flight:null,selected:0,keys:new Set(),mouse:[0,0],drag:null});
  vm.runInContext(source.slice(source.indexOf('function resetPlane'),source.indexOf('function frame(t)')),ctx);

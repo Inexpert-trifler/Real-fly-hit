@@ -19,6 +19,10 @@ The new islands use sampled ridged noise. Their triangles and the collision surf
 
 Open Multiplayer, choose a name and jet, then select Create room. Copy the invite link from the lobby. Friends can open it to prefill the code or use Multiplayer and type the code manually. The URL contains only the six-character invitation code. Each pilot chooses Join room. The host starts after everyone has joined. Rooms allow two to five players and close to new pilots at the start.
 
+On supported networks, leave **Direct flight updates** checked. The lobby shows which peers have connected. The HUD shows the number of active direct links, or SERVER when the HTTP fallback is in use. Distant rivals stay at the edge of the radar, and firing pilots pulse amber. Each pair exchanges 72-byte WebRTC data frames up to 20 times per second. Direct mode uses Google STUN to discover network addresses. Other pilots in the room may see your network address. Disable the option to use server updates only. No camera or microphone access is used.
+
+Dropped packets are superseded by later motion and shot counts. Short gaps use velocity prediction, and a long gap switches back to server snapshots. Some NATs and firewalls block direct channels. There is no TURN relay. Hits, shield times, ordered checkpoints and finish times are scored by the room service. There can be delays in hit confirmation, especially on the fallback.
+
 ## Local development
 
 Requires Node.js 18 or newer. No packages need to be installed.
@@ -41,7 +45,7 @@ simplified geometry and textures up to 768 pixels. Aircraft load on demand.
 The gear button offers Auto, High detail and Performance presets. Auto uses
 a lighter city and aircraft on touch or lower-power devices and adjusts
 render resolution when frames are slow. WebGL is required. Remote aircraft
-use performance detail to limit multiplayer rendering cost.
+use performance detail nearby and a single-draw mesh at range. Lower-end devices also use these smaller models in crowded rooms. Run `python3 scripts/distant_fleet.py` to rebuild `public/models/distant.bin` from the eight performance models. The shared map retries failed asset requests and rebuilds GPU resources after WebGL context restoration.
 
 To regenerate assets from the original GLBs, run
 `python3 scripts/build_fleet.py /path/to/originals --thumbnails` with NumPy
@@ -60,7 +64,9 @@ The static game lives in `public/` and the Node.js function is `api/room.js`. `v
 3. Connect Upstash for Redis through Vercel Storage. The server reads the sensitive `KV_REST_API_URL` and `KV_REST_API_TOKEN` pair. For a standalone Upstash REST database, add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in Vercel Project Settings → Environment Variables for the intended environments.
 4. Deploy. Open the deployment URL in two browsers, create a room, join using its code, and start a race.
 
-The Redis token is server-side only. The API returns a clear error when storage is unconfigured. Local development uses memory and needs no Redis service. Rooms expire after inactivity and use atomic compare-and-set updates in Redis. Multiplayer polls up to five times per second per active player, which consumes function and Redis requests. Review service limits and costs before opening the game to a large audience. This casual prototype accepts client-reported positions and has no production anti-cheat or rate limiting.
+The Redis token is server-side only. The API returns a clear error when storage is unconfigured. Local development uses memory and needs no Redis service. Rooms expire after inactivity and use atomic compare-and-set updates in Redis. Linked pilots normally send an eight-second heartbeat plus scoring events. Shots, targeted aircraft, fallback links and connection setup temporarily require faster updates. Quiet lobby checks skip writes. Failed requests back off.
+
+The Redis adapter reserves 64-command batches against a shared 420,000-command allowance per UTC calendar month. A reservation costs one command. A read costs one, and each compare-and-set attempt reserves three more for EVAL and its internal calls. Unused reservations on cold starts are deliberately forfeited. At 75% the client slows fallback traffic. At the cutoff further reservations fail, multiplayer pauses, and solo modes remain available. This is a conservative app-side counter, not the provider usage meter. Previous usage, external clients, failed requests and fresh instances checking an exhausted budget can still consume commands. Keep automatic upgrades disabled and monitor the provider’s separate bandwidth and command limits. This friends-only game accepts reported aircraft motion and has no competitive anti-cheat.
 
 After configuring or updating the Redis environment variables, redeploy the project and test room creation and joining in two browsers.
 

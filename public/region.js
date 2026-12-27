@@ -51,7 +51,10 @@ for(const side of [-1,1])for(let row=0;row<6;row++)for(let i=0;i<19;i++){
  const z=-1280-i*128,x=side*(265+row*115)-45;
  if(random()<.23||side<0&&i<4&&row>1)continue;
  const h=(88+random()*195+125*Math.exp(-((i-9)**2)/29))*(1-.085*row);
- block(x,z,48+random()*41,52+random()*46,h)
+ const w=48+random()*41,d=52+random()*46;
+ // Keep the viaduct clear of towers. Maintain the seeded district layout.
+ if(i===4&&side<0){random();continue}
+ block(x,z,w,d,h)
 }
 // Airport waterfront, second strip and the container terminal.
 for(let i=0;i<12;i++){

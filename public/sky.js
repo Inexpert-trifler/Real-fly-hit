@@ -31,3 +31,26 @@ export async function loadSky(url,renderer){
  }));
  return {parts}
 }
+
+// All eight distant meshes arrive in one small request and stay resident.
+// Each costs one draw, with the aircraft livery baked into the vertices.
+export function uploadDistant(data,renderer){
+ const view=new DataView(data),fleet=[];
+ for(let offset=0;offset<data.byteLength;){
+  const count=view.getUint32(offset,true),length=view.getUint32(offset+4,true);
+  offset+=8;
+  const v=new Float32Array(count*12);
+  for(let i=0;i<count;i++,offset+=12){
+   const k=i*12;
+   for(let j=0;j<3;j++){
+    v[k+j]=view.getInt16(offset+j*2,true)/2048;
+    v[k+3+j]=view.getInt8(offset+6+j)/127;
+    v[k+6+j]=view.getUint8(offset+9+j)/255
+   }
+   v[k+9]=.25
+  }
+  fleet.push(renderer.uploadIndexed(v,new Uint16Array(data,offset,length)));
+  offset+=length*2
+ }
+ return fleet
+}

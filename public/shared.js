@@ -63,6 +63,9 @@ export function crosses(a,b,path,index){
  const t=-s/(e-s);
  return Math.hypot(a.x+(b.x-a.x)*t-g.x,a.y+(b.y-a.y)*t-g.y,a.z+(b.z-a.z)*t-g.z)<=radius
 }
+export function runwaySlot(i){
+ return {x:[0,-13,13,-26,26][i]||0,z:572+Math.ceil(i/2)*7}
+}
 export function respawn(path,gate,lap){
  if(!path||(!gate&&!lap))return {x:0,y:2,z:572,h:0,p:0,r:0,v:0,air:false,rolling:false};
  const a=path[(gate+path.length-1)%path.length],b=path[gate];

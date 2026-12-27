@@ -79,10 +79,10 @@ export function structures(path){
  leg(2,'fan',.52,0);
  leg(3,'tube');leg(4,'tube',.5,1,{blue:true});leg(5,'pipe',.44,.88);
  leg(10,'fan',.58,0);leg(11,'shutter');leg(12,'lift');
- for(let i=13;i<21;i++)leg(i,'rail',.5,.83);
+ for(let i=13;i<21;i++)leg(i,'rail');
  leg(23,'wind');leg(25,'wind');leg(26,'fan');
- leg(27,'deck',.5,.96);leg(28,'deck',.5,.96);
- leg(29,'shutter');leg(30,'tube',.5,.88,{blue:true});
+ leg(27,'deck');leg(28,'deck');
+ leg(29,'shutter');leg(30,'tube',.59,.7,{blue:true});
  leg(31,'lift');leg(32,'pipe');leg(33,'pipe',.5,1,{blue:true});
  leg(34,'fan');leg(35,'deck',.53,.9);leg(36,'ramp',.35,.66);
  leg(38,'shutter',.84);
@@ -90,6 +90,26 @@ export function structures(path){
  list.push({...end,kind:'line',length:0,basis:axes(end.yaw,end.pitch)});
  for(const [i,p] of list.entries()){
   p.phase=path[1].x*.2+i*2.4;
+  // Cut neighboring sections on the same bisector. Both visual surfaces
+  // and collision checks use the resulting oblique end planes.
+  const prev=list[i-1];
+  if(prev?.kind===p.kind&&p.length&&prev.length){
+   const end=at(prev,0,0,prev.length/2),start=at(p,0,0,-p.length/2);
+   if(hypot(...end.map((v,k)=>v-start[k]))<.01){
+    const normal=p.basis[2].map((v,k)=>v+prev.basis[2][k]);
+    const slopes=part=>{
+     const [x,y,z]=part.basis.map(axis=>axis.reduce((s,v,k)=>s+v*normal[k],0));
+     return [-x/z,-y/z]
+    };
+    // On a pitched bend the two right/up frames twist relative to each
+    // other. Map both profiles to their average cross section in world space.
+    const profile=part=>slopes(part).map((k,i)=>part.basis[i].map((v,j)=>v+k*part.basis[2][j]));
+    const left=profile(prev),right=profile(p);
+    const common=left.map((axis,i)=>axis.map((v,j)=>(v+right[i][j])*.5));
+    const join=part=>part.basis.map(axis=>common.map(v=>v.reduce((s,x,i)=>s+x*axis[i],0)));
+    prev.exit=join(prev);p.entry=join(p)
+   }
+  }
   if((p.kind==='tube'||p.kind==='pipe')&&path[1].x>0)p.blue=!p.blue
  }
  return list
@@ -120,6 +140,27 @@ export function solid(kind,x,y,d,length,t){
  }
  return false
 }
+export function joinedPoint(part,x,y,d){
+ const cut=d<0?part.entry:part.exit;
+ if(!cut)return [x,y,d];
+ const blend=clamp(1-(part.length/2-Math.abs(d))/160,0,1);
+ return [x,y,d].map((a,i)=>a+blend*(cut[i][0]*x+cut[i][1]*y-(i<2?a:0)))
+}
+function localPoint(part,x,y,d){
+ const cut=d<0?part.entry:part.exit;
+ if(!cut)return [x,y,d];
+ // Invert the end profile, including the taper towards the straight.
+ let u=x,v=y,w=d;
+ for(let k=0;k<3;k++){
+  const blend=clamp(1-(part.length/2-Math.abs(w))/160,0,1);
+  const a=1+blend*(cut[0][0]-1),b=blend*cut[0][1];
+  const c=blend*cut[1][0],e=1+blend*(cut[1][1]-1);
+  const det=a*e-b*c;
+  u=(e*x-b*y)/det;v=(a*y-c*x)/det;
+  w=d-blend*(cut[2][0]*u+cut[2][1]*v)
+ }
+ return [u,v,w]
+}
 export function interact(parts,from,f,t,dt){
  const steps=Math.max(1,Math.ceil(hypot(f.x-from.x,f.y-from.y,f.z-from.z)/3));
  f.gust=0;
@@ -137,7 +178,9 @@ export function interact(parts,from,f,t,dt){
   const [a,b,c]=coords(from,p);
   for(let j=1;j<=steps;j++){
    const k=j/steps;
-   if(solid(p.kind,a+(x-a)*k,b+(y-b)*k,c+(d-c)*k,p.length,t+(p.phase||0)-dt*(1-k)))return p.kind
+   const u=a+(x-a)*k,v=b+(y-b)*k,depth=c+(d-c)*k;
+   const [X,Y,D]=localPoint(p,u,v,depth);
+   if(solid(p.kind,X,Y,D,p.length,t+(p.phase||0)-dt*(1-k)))return p.kind
   }
  }
  return null
@@ -178,7 +221,7 @@ export function director(f,a,input){
  const climb=Math.atan2(g.y-f.y-k*(g.y-prev.y),Math.max(20,range));
  if(!input.pitch)input.pitch=clamp((climb-f.gamma)*6-f.elevator*.9,-1,1);
  if(!input.throttle&&!input.brake){
-  const speed=f.gate>=13&&f.gate<=21?126:Math.min(a.speed*.80,146);
+  const speed=(f.gate>=13&&f.gate<=21||f.gate===30||f.gate===31)?126:Math.min(a.speed*.80,146);
   input.throttle=clamp((speed-f.v)*.06+.6-f.throttle,-1,1);
   if(f.v>speed+14)input.brake=clamp((f.v-speed-14)*.08,0,1)
  }

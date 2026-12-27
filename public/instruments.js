@@ -1,4 +1,5 @@
 import {bearing,distance,aircraft,laps} from './shared.js';
+import {freshFor} from './formation.js';
 import {direction,targetInSight} from './combat.js';
 import {cockpit} from './cockpit.js';
 import {effects,line,disc} from './effects.js';
@@ -47,7 +48,13 @@ export function status(f,t,latest,room,ground){
    value('sector',cue);
   }
   if(room){
-   const order=[...latest.players].sort((a,b)=>(b.lap-a.lap)||(b.gate-a.gate)||(a.finished-b.finished)||
+   const order=latest.players.map(p=>{
+    if(p.finished)return p;
+    if(p.id===room.playerId)return {...p,pos:f,gate:f.gate,lap:f.lap};
+    const peer=f.rivals.get(p.id);
+    if(!peer?.display||t-peer.peerAt>=freshFor||peer.peerGate>=gates.length)return p;
+    return {...p,pos:peer.display,gate:peer.peerGate,lap:peer.peerLap}
+   }).sort((a,b)=>(b.lap-a.lap)||(b.gate-a.gate)||(a.finished-b.finished)||
     ((a.pos?distance(a.pos,gates[a.gate]):Infinity)-(b.pos?distance(b.pos,gates[b.gate]):Infinity)));
    value('place','P'+(order.findIndex(p=>p.id===room.playerId)+1)+' / '+order.length)
   }else value('place','')
@@ -145,13 +152,13 @@ function sights(c,f,t,project,targets,scale,ground){
  for(const p of targets){
   const point=project(p.x,p.y,p.z);
   if(!point||point[2]>2200)continue;
-  const color=p.safe?mint:p===lock?gold:red,size=Math.max(13,Math.min(50,scale*6/point[2]));
+  const color=p.safe?mint:p===lock?gold:p.firing?'#ff9347':red,size=Math.max(13,Math.min(50,scale*6/point[2]));
   c.save();c.translate(point[0],point[1]);c.textAlign='center';c.font='bold 11px Arial';
   for(const i of [-1,1])for(const j of [-1,1]){
    line(c,i*size,j*size,i*(size-7),j*size,color,2);
    line(c,i*size,j*size,i*size,j*(size-7),color,2)
   }
-  const label=p.name+'   '+meters(distance(f,p)),w=c.measureText(label).width+14;
+  const label=(p.firing?'◆  ':'')+p.name+'   '+meters(distance(f,p)),w=c.measureText(label).width+14;
   c.fillStyle=ink;c.fillRect(-w/2,-size-27,w,20);c.fillStyle='white';c.fillText(label,0,-size-13);
   c.fillStyle=color;c.fillRect(-w/2,-size-7,w*p.hp/100,3);c.restore()
  }

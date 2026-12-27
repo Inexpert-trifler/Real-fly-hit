@@ -73,7 +73,7 @@ export class Renderer{
 varying vec3 vPos,vNormal,vColor;
 varying float vMat;
 varying vec2 vUV;varying vec3 localPos;
-uniform sampler2D uTexture,uNormal,uShadow,uDistrict;
+uniform sampler2D uTexture,uNormal,uShadow,uDistrict,uCoast;
 uniform float uTextured,uTime;
 uniform vec3 uEye,uSun;uniform float uDay,uReflect;
 uniform vec4 uJet;
@@ -101,31 +101,38 @@ void main(){
    float a=atan(localPos.y,localPos.x);
    vec2 q=vec2(a*100.,localPos.z*.84);
    float grille=min(abs(sin(q.x+q.y)),abs(sin(q.x-q.y)));
-   float detail=1.-smoothstep(325.,760.,d);
+   float detail=1.-smoothstep(200.,535.,d);
    #ifdef FLAT_NORMALS
-   detail*=1.-smoothstep(1.55,4.2,length(fwidth(q)));
+   detail*=1.-smoothstep(.88,2.25,length(fwidth(q)));
    #endif
-   if(grille>mix(1.,.5,detail))discard;
-   c=mix(c*.82+vec3(.05,.09,.11),c,detail);
-   c*=.78+.26*smoothstep(0.,.46,grille);
+   if(grille>mix(1.,.43,detail))discard;
+   float rib=abs(sin(a*6.));
+   float seam=1.-smoothstep(.076,.12,rib);
+   float shade=mix(.76,.91+.16*smoothstep(0.,.34,grille),detail);
+   c=c*shade+vec3(.075,.095,.13)*(1.-detail);
+   c*=1.-.18*seam;
+   c+=.09*smoothstep(.92,.99,cos(localPos.z*.069));
   }else if(vMat>9.5&&vMat<10.5){
    c=mix(vec3(.035,.055,.09),vec3(.98),mod(floor(localPos.x/11.)+floor(localPos.y/11.),2.));
   }else if(vMat>11.5&&vMat<12.5){emission=1.;}
   else if(vMat>12.5&&vMat<13.5){
    float rock=noise(vPos.xz*.014+vPos.y*.008)*.5+noise(vPos.zx*.057)*.34;
    float scree=noise(vPos.xz*.0028+vPos.y*.002);
-   float snow=smoothstep(740.,1000.,vPos.y+rock*285.+scree*126.)*smoothstep(.42,.88,n.y);
+   float snow=smoothstep(930.,1210.,vPos.y+rock*285.+scree*126.)*smoothstep(.52,.92,n.y);
    #ifndef LITE
    vec2 uv=vPos.xz*.051+vPos.y*.043;
    float lichen=noise(uv*4.1);
    n=normalize(n+.21*vec3(rock-.39,0.,lichen-.5));
    rock+=.21*lichen+.39*scree-.29;
    #endif
-   c=mix(vec3(.35,.31,.29),mix(vec3(.073,.24,.135),vec3(.39,.51,.18),scree),smoothstep(.63,.97,n.y));
+   c=mix(vec3(.415,.37,.33),mix(vec3(.045,.195,.13),vec3(.47,.57,.235),scree),smoothstep(.62,.94,n.y));
+   float strata=noise(vec2(vPos.x*.006+vPos.z*.003,vPos.y*.064+rock));
+   c*=.76+.36*rock+.17*strata;
    c=mix(c,vec3(.86,.92,.97),snow);
    c=mix(vec3(.78,.69,.46),c,smoothstep(-14.,7.,vPos.y+rock*7.))*(.64+.74*rock);
   }else if(vMat>13.5){
-   c=vec3(.21,.24,.29)+.1*noise(vPos.xz*2.);
+   c=vec3(.22,.255,.315)+.066*(noise(vPos.xz*2.)-.5)*(1.-smoothstep(90.,470.,d));
+   c+=.056*smoothstep(49.,63.,abs(localPos.x));
    c+=vec3(.03,.58,.64)*step(.81,fract((localPos.z-abs(localPos.x)*.65)*.019))*step(abs(localPos.x),25.);
   }
   if(emission<.5)c=vMat<11.5?surface(c,n,eye,sun,.24,.41):c*(.56+.57*max(0.,dot(n,sun)));
@@ -143,6 +150,18 @@ void main(){
    float detail=noise(vPos.xz*.09)-.5;
    albedo*=1.+detail*.16*(1.-smoothstep(500.,2300.,d));
    c*=albedo;
+   // Use the island atlas for broad terrain features, adding relief at
+   // aircraft scale without projecting city streets onto remote slopes.
+   float wild=smoothstep(115.,315.,vPos.y);
+   if(wild>0.&&vMat<2.1){
+    float ravine=noise(vPos.xz*.0055+.015*vPos.y);
+    float grove=noise(vPos.zx*.056+.35*ravine);
+    float alpine=smoothstep(.64,.94,n.y+ravine*.13-.065);
+    vec3 stone=mix(vec3(.29,.265,.245),vec3(.64,.58,.51),ravine);
+    vec3 forest=mix(vec3(.063,.20,.135),vec3(.51,.58,.26),ravine);
+    vec3 relief=mix(stone,forest,alpine)*(.8+.33*grove+.27*detail);
+    c=mix(c,relief*vColor,wild*.69);
+   }
    // Reintroduce street-scale detail on the flat southern districts.
    float urban=(1.-smoothstep(3000.,4150.,length((vPos.xz-vec2(790.,-2220.))*vec2(1.,1.53))))*(1.-smoothstep(90.,210.,vPos.y));
    if(urban>.001&&n.y>.55&&vMat<2.1&&d<3400.){
@@ -213,7 +232,8 @@ void main(){
    vec2 uv=vec2(dot(vPos.xz,wall),vPos.y)/vec2(3.35,3.6);
    vec2 cell=fract(uv);
    float style=hash(floor(vec2(dot(vPos.xz,n.xz)*.12,atan(n.z,n.x)*8.)));
-   float tower=step(.52,style)*step(32.,vPos.y);
+   float curtain=step(1.16,vMat)*(1.-step(1.5,vMat));
+   float tower=max(curtain,step(.52,style)*step(32.,vPos.y));
    float inset=mix(.13,.036,tower);
    float win=step(inset,cell.x)*step(cell.x,1.-inset)*step(.17,cell.y)*step(cell.y,.91);
    float blind=hash(floor(uv));
@@ -240,7 +260,20 @@ void main(){
    float mullions=smoothstep(.67,.95,cos(uv.x*1.256));
    distant*=1.-(.14*bands+.1*mullions)*(1.-smoothstep(1100.,2500.,d));
    distant+=vec3(.10,.14,.17)*smoothstep(35.,350.,vPos.y);
-   c=mix(c,mix(facade,distant,farWall),.88);
+   if(curtain>.5){
+    vec3 ray=reflect(-eye,n);
+    float skyline=smoothstep(-.15,.60,ray.y+.1*sin(ray.x*19.+ray.z*14.));
+    vec3 reflected=mix(vec3(.115,.205,.265),vec3(.51,.745,.875),skyline);
+    reflected+=.11*noise(ray.xz*5.+ray.y*3.5)+.17*reflection;
+    float panel=mix(.79+.15*blind,.865,farWall);
+    vec3 curtainGlass=mix(reflected,c,.34)*panel;
+    float mullion=1.-smoothstep(.027,.065,min(cell.x,1.-cell.x));
+    float sill=1.-smoothstep(.07,.18,min(cell.y,1.-cell.y));
+    curtainGlass=mix(curtainGlass,frame*.68,(.7*mullion+.28*sill)*(1.-farWall));
+    curtainGlass*=1.-.15*bands*(1.-smoothstep(760.,2100.,d));
+    curtainGlass+=vec3(.42,.33,.22)*pow(max(0.,dot(ray,sun)),48.);
+    c=mix(curtainGlass,glass,emission);
+   }else c=mix(c,mix(facade,distant,farWall),.88);
   }
   float light=max(dot(n,sun),0.);
   #ifndef LITE
@@ -277,8 +310,11 @@ void main(){
   }
  }
  c*=mix(mix(vec3(.22,.31,.49),vec3(1.),uDay),vec3(1.25),emission);
- float fog=1.-exp(-d*.000146);
- vec3 haze=mix(vec3(.69,.81,.89),vec3(.99,.89,.73),pow(max(0.,dot(-eye,sun)),4.));
+ float fog=1.-exp(-d*.000134-d*d*.000000007);
+ #ifdef LITE
+ fog=max(fog,smoothstep(4450.,7350.,d));
+ #endif
+ vec3 haze=mix(vec3(.69,.83,.94),vec3(.99,.89,.73),pow(max(0.,dot(-eye,sun)),4.));
  haze=mix(vec3(.095,.15,.265),haze,uDay);
  haze=mix(haze,vec3(1.,.57,.32),.54*(1.-abs(2.*uDay-1.)));
  gl_FragColor=vec4(mix(c,haze,fog),sea?1.-uReflect*.5:1.);
@@ -286,7 +322,7 @@ void main(){
 `;
  let shader=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};
  let pr=this.pr=gl.createProgram();gl.attachShader(pr,shader(gl.VERTEX_SHADER,vs));gl.attachShader(pr,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);
- gl.vertexAttrib4f(gl.getAttribLocation(pr,'aSite'),0,0,0,0);this.attrs=['aPos','aNormal','aColor','aMat','aUV'].map(n=>gl.getAttribLocation(pr,n));this.uni=Object.fromEntries(['uDistrict','uSun','uDay','uReflect','uVP','uModel','uEye','uJet','uTexture','uTextured','uNormal','uTime','uShadow'].map(n=>[n,gl.getUniformLocation(pr,n)]));gl.enable(gl.DEPTH_TEST);const sky=new Mesh();sky.box(0,-17000,0,34000,34000,34000,'#ffffff',7);
+ gl.vertexAttrib4f(gl.getAttribLocation(pr,'aSite'),0,0,0,0);this.attrs=['aPos','aNormal','aColor','aMat','aUV'].map(n=>gl.getAttribLocation(pr,n));this.uni=Object.fromEntries(['uCoast','uDistrict','uSun','uDay','uReflect','uVP','uModel','uEye','uJet','uTexture','uTextured','uNormal','uTime','uShadow'].map(n=>[n,gl.getUniformLocation(pr,n)]));gl.enable(gl.DEPTH_TEST);const sky=new Mesh();sky.box(0,-17000,0,34000,34000,34000,'#ffffff',7);
  this.lens=low?null:lens(gl);this.sky=this.upload(sky);this.white=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.white);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
  }
  upload(m){let gl=this.gl,b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.v),gl.STATIC_DRAW);return {b,count:m.v.length/12}}
@@ -297,14 +333,21 @@ void main(){
  this.day=Math.max(0,Math.min(1,.5+cos(phase)*.83));
  this.sun=[-.84*cos(phase*.8),.1+.77*Math.abs(cos(phase)),.41+sin(phase*.8)*.68];
  gl.uniform3fv(this.uni.uSun,this.sun);gl.uniform1f(this.uni.uDay,this.day);
- gl.uniform1f(this.uni.uReflect,this.composite?1:0);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);this.vp=mul(perspective(w/h,fov),view(eye,target,up));gl.uniformMatrix4fv(this.uni.uVP,false,this.vp);gl.uniform3fv(this.uni.uEye,eye);gl.uniform4f(this.uni.uJet,jet?.x||0,jet?.y??5000,jet?.z||0,jet?.h||0);this.eye=eye;gl.uniform1f(this.uni.uTime,performance.now()/1000);gl.uniform1i(this.uni.uNormal,1);gl.uniform1i(this.uni.uDistrict,3);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.district||this.white);gl.uniform1i(this.uni.uShadow,2);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.shadow||this.white);gl.activeTexture(gl.TEXTURE0)}
+ gl.uniform1f(this.uni.uReflect,this.composite?1:0);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);this.vp=mul(perspective(w/h,fov),this.view);this.updatePlanes();gl.uniformMatrix4fv(this.uni.uVP,false,this.vp);gl.uniform3fv(this.uni.uEye,eye);gl.uniform4f(this.uni.uJet,jet?.x||0,jet?.y??5000,jet?.z||0,jet?.h||0);this.eye=eye;gl.uniform1f(this.uni.uTime,performance.now()/1000);gl.uniform1i(this.uni.uNormal,1);gl.uniform1i(this.uni.uCoast,4);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,this.coast||this.white);gl.uniform1i(this.uni.uDistrict,3);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.district||this.white);gl.uniform1i(this.uni.uShadow,2);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.shadow||this.white);gl.activeTexture(gl.TEXTURE0)}
  end(){if(this.composite)this.lens.end(this,this.fov,this.jet,this.view)}
  drawSky(){this.draw(this.sky,transform(...this.eye))}
  visible({x,y,z,radius}){
-  const m=this.vp;
+  const planes=this.planes;
+  for(let i=0;i<24;i+=4)if(planes[i]*x+planes[i+1]*y+planes[i+2]*z+planes[i+3]<-radius)return false;
+  return true
+ }
+ updatePlanes(){
+  const m=this.vp,p=this.planes??=new Float32Array(24);
+  let i=0;
   for(const k of [0,1,2])for(const sign of [-1,1]){
    const a=m[3]+sign*m[k],b=m[7]+sign*m[k+4],c=m[11]+sign*m[k+8];
-   if(a*x+b*y+c*z+m[15]+sign*m[12+k]<-radius*Math.hypot(a,b,c))return false
+   const len=Math.hypot(a,b,c);
+   p[i++]=a/len;p[i++]=b/len;p[i++]=c/len;p[i++]=(m[15]+sign*m[12+k])/len
   }
   return true
  }
@@ -319,6 +362,13 @@ void main(){
   const gl=this.gl;
   this.district=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.district);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,512,1024,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,bytes);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ }
+ setCoast(bytes){
+  const gl=this.gl;
+  this.coast=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.coast);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,1600,1600,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,bytes);
+  for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  }
  setShadows(bytes){

@@ -91,8 +91,11 @@ export function radar(canvas,grid){
    circle(c,x,y,10,'#172538',gold,2);c.font='bold 13px Arial';c.fillStyle=gold;c.fillText(f.gate+1,x,y+1)
   }
   for(const p of targets){
-   if(Math.hypot(p.x-f.x,p.z-f.z)>range*1.15)continue;
-   marker(c,...radarPoint(f,p,range),p.h-f.h,p.safe?ice:red,7)
+   const far=Math.hypot(p.x-f.x,p.z-f.z)>range;
+   const [x,y]=radarPoint(f,p,range,80);
+   if(p.firing)circle(c,x,y,9+2*Math.sin(t*.028),'#ff861f66','#ffb455',1.6);
+   if(far)circle(c,x,y,6,sea,p.safe?ice:red);
+   marker(c,x,y,p.h-f.h,p.safe?ice:p.firing?'#ffb455':red,far?4.4:7)
   }
   for(let i=0;i<36;i++){
    c.save();c.rotate(i*tau/36-f.h);c.fillStyle=i%9?'#ddfaff77':'#fff';c.fillRect(-.75,-91,1.5,i%9?3:7);c.restore()
